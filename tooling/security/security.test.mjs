@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -73,6 +73,37 @@ test("frozen advisory fixture denies an affected version and expires closed", ()
   );
   assert.throws(
     () => checkFrozenAdvisories([], policy, new Date("2026-09-28T00:00:00Z")),
+    /SECURITY_ADVISORY_POLICY_STALE/,
+  );
+});
+
+test("maintained advisory policy rejects verified vulnerable versions and preserves expiry", () => {
+  const policy = JSON.parse(readFileSync(new URL("./advisory-denylist.json", import.meta.url), "utf8"));
+  // A deterministic time within the frozen interval isolates the denylist from its expiry gate.
+  const frozenTime = new Date(policy.frozenAt);
+  const affected = [
+    { name: "fast-uri", version: "3.1.8" },
+    { name: "minimatch", version: "10.2.3" },
+  ];
+  const advisoryIds = [
+    "GHSA-w74x-v6f9-j3xg",
+    "GHSA-xhq7-xmqj-769h",
+    "GHSA-wjr9-j795-jxcr",
+    "GHSA-333x-w4r6-6crp",
+    "GHSA-g3hv-75wg-m249",
+  ];
+  assert.throws(
+    () => checkFrozenAdvisories(affected, policy, frozenTime),
+    (error) => error instanceof Error
+      && error.message.startsWith("SECURITY_ADVISORY_DENYLIST_FAILED")
+      && advisoryIds.every((id) => error.message.includes(id)),
+  );
+  assert.doesNotThrow(() => checkFrozenAdvisories([
+    { name: "fast-uri", version: "3.1.9" },
+    { name: "minimatch", version: "11.0.1" },
+  ], policy, frozenTime));
+  assert.throws(
+    () => checkFrozenAdvisories([], policy, new Date(`${policy.validThrough}T23:59:59.001Z`)),
     /SECURITY_ADVISORY_POLICY_STALE/,
   );
 });
