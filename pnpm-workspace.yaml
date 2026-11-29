@@ -10,6 +10,7 @@ publicHoistPattern:
 catalog:
   "@types/node": 24.13.3
   "@noble/hashes": 2.4.0
+  eslint: 10.3.0
   oxlint: 1.80.0
   stack-toolchain: 0.4.0
   typescript: 7.0.2

@@ -10,6 +10,7 @@ policies:
     - "@agent-teams/"
   developmentOnlyPackages:
     - "@types/node"
+    - eslint
     - oxlint
     - stack-toolchain
     - typescript
