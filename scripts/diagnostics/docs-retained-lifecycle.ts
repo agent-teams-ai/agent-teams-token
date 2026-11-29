@@ -247,6 +247,93 @@ async function prepareController(context: Context): Promise<void> {
   }
   await writeFile(join(context.evidence, "inputs", "controller-pnpm-lock.yaml"), lockBytes, { flag: "wx" });
 }
+async function manifestObservation(path: string): Promise<{ fact: Row; bytes: Buffer }> {
+  const canonical = await realpath(path);
+  assert.equal(canonical, path);
+  const before = await lstat(canonical, { bigint: true });
+  assert.ok(before.isFile() && !before.isSymbolicLink() && before.size > 0n && before.size <= 1024n * 1024n);
+  const bytes = await readFile(canonical), after = await lstat(canonical, { bigint: true });
+  for (const field of ["dev", "ino", "birthtimeNs", "mtimeNs", "ctimeNs", "size", "nlink", "mode"] as const) {
+    assert.equal(after[field], before[field]);
+  }
+  assert.equal(BigInt(bytes.length), before.size);
+  const manifest = json(bytes);
+  return { bytes, fact: {
+    path: canonical, name: text(manifest["name"]), version: text(manifest["version"]), digest: sha256(bytes),
+    device: before.dev.toString(), inode: before.ino.toString(), birthtimeNs: before.birthtimeNs.toString(),
+    mtimeNs: before.mtimeNs.toString(), ctimeNs: before.ctimeNs.toString(),
+    size: before.size.toString(), nlink: before.nlink.toString(), mode: Number(before.mode & 0o777n),
+  } };
+}
+async function retainedManifestObservations(context: Context, controller: string) {
+  const kernelManifest = createRequire(join(controller, "package.json"))
+    .resolve("@agent-teams/repository-mutation/package.json");
+  const observations = [
+    await manifestObservation(join(controller, "package.json")), await manifestObservation(kernelManifest),
+  ];
+  for (const [index, [name, version]] of [
+    ["@agent-teams/docs-protocol-agent-teams", "0.9.0"], ["@agent-teams/repository-mutation", "0.5.2"],
+  ].entries()) {
+    const fact = observations[index]!.fact;
+    assert.equal(fact["name"], name); assert.equal(fact["version"], version);
+    assert.ok(!text(fact["path"]).startsWith(context.consumer + sep));
+  }
+  return observations;
+}
+async function copyRetainedController(context: Context, original: Snapshot): Promise<void> {
+  const originalController = context.controller;
+  const before = await retainedManifestObservations(context, originalController);
+  const consumerBefore = await manifestObservation(join(context.consumer, "package.json"));
+  const observation = {
+    phase: "default-retained-controller-before-public-prepare", defaultController: originalController,
+    manifests: before.map((entry) => entry.fact), consumerManifest: consumerBefore.fact,
+    consumerUnchanged: true, targetLockQualified: false, lifecycleQualified: false,
+  };
+  await saveJson(join(context.evidence, "inputs", "default-controller-file-observations.json"), observation);
+  console.log("RETAINED_CONTROLLER_FILES_V1 " + JSON.stringify(observation));
+  assert.equal(consumerBefore.fact["nlink"], "1");
+  const source = join(context.root, "controller"), copied = join(context.root, "controller-copy");
+  await mkdir(copied);
+  const inputs = new Map<string, Buffer>();
+  for (const path of ["package.json", "pnpm-lock.yaml"]) {
+    const bytes = await readFile(join(source, path)); inputs.set(path, bytes);
+    await writeFile(join(copied, path), bytes, { flag: "wx", mode: 0o644 });
+  }
+  try {
+    await context.run("controller-copy-install", context.node24,
+      [context.corepack, "pnpm@11.20.0", "install", "--frozen-lockfile", "--package-import-method=copy",
+        "--ignore-scripts", "--ignore-pnpmfile", "--engine-strict", "--strict-peer-dependencies",
+        "--verify-store-integrity", "--registry=https://registry.npmjs.org/"], copied);
+    for (const [path, bytes] of inputs) {
+      assert.deepEqual(await readFile(join(source, path)), bytes);
+      assert.deepEqual(await readFile(join(copied, path)), bytes);
+    }
+    const controller = await realpath(join(copied, "node_modules/@agent-teams/docs-protocol-agent-teams"));
+    const after = await retainedManifestObservations(context, controller);
+    for (const [index, entry] of after.entries()) {
+      assert.equal(entry.fact["nlink"], "1");
+      assert.deepEqual(entry.bytes, before[index]!.bytes);
+      assert.equal(entry.fact["digest"], before[index]!.fact["digest"]);
+      assert.notEqual(entry.fact["path"], before[index]!.fact["path"]);
+      assert.ok(text(entry.fact["path"]).startsWith(copied + sep));
+    }
+    assert.deepEqual(await retainedManifestObservations(context, originalController), before);
+    assert.deepEqual(await manifestObservation(join(context.consumer, "package.json")), consumerBefore);
+    const result = {
+      phase: "fresh-frozen-copy-controller-before-public-prepare",
+      manifests: after.map((entry) => entry.fact), consumerManifest: consumerBefore.fact,
+      sourceManifestDigest: sha256(inputs.get("package.json")!),
+      sourceLockDigest: sha256(inputs.get("pnpm-lock.yaml")!),
+      controllerIntegrity: context.binding.controllerIntegrity, kernelIntegrity: context.binding.kernelIntegrity,
+      defaultControllerUnchanged: true, consumerUnchanged: true, lifecycleQualified: false,
+    };
+    await saveJson(join(context.evidence, "inputs", "copy-controller-file-observations.json"), result);
+    console.log("RETAINED_CONTROLLER_FILES_V1 " + JSON.stringify(result));
+    context.controller = controller;
+  } finally {
+    assert.deepEqual(await snapshot(context, "after-controller-copy"), original);
+  }
+}
 async function prepareSelectedTargetLock(context: Context, original: Snapshot): Promise<void> {
   const closureUrl = "https://raw.githubusercontent.com/agent-teams-ai/.github/" + context.binding.authority
     + "/governance/docs-runtime-closures/sha256-" + context.binding.closureDigest.slice(7) + ".json";
@@ -266,7 +353,7 @@ async function barrier(context: Context, label: string): Promise<void> {
   const script = "import {inspectKnownFileTransactionBarrier} from '@agent-teams/repository-mutation';"
     + "console.log(JSON.stringify(await inspectKnownFileTransactionBarrier({consumerRoot:process.argv[1]})));";
   const result = await context.run(label + "-barrier", context.node24,
-    ["--input-type=module", "--eval", script, context.consumer], join(context.root, "controller"));
+    ["--input-type=module", "--eval", script, context.consumer], join(context.root, "controller-copy"));
   assert.equal(json(result.stdout)["state"], "idle");
 }
 function image(value: unknown): Image {
@@ -624,6 +711,7 @@ async function main(): Promise<void> {
     });
     const { original, manifest } = await prerequisites(context);
     await prepareController(context);
+    await copyRetainedController(context, original);
     await prepareSelectedTargetLock(context, original);
     await barrier(context, "original-source");
     await lifecycle(context, original, manifest);
