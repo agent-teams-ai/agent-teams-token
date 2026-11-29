@@ -1,0 +1,547 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, readFile, readlink, realpath, writeFile } from "node:fs/promises";
+import { isAbsolute, join, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+type Row = Record<string, unknown>;
+type Source = { id: string; revision: string; tree: string; pnpm: string };
+type Image = { contentBase64: string; digest: string; mode: number };
+type Operation = { path: string; before: Image; after: Image };
+type Selection = {
+  path: string; digest: string; proof: string; bytes: Buffer;
+  value: Row; operations: Operation[];
+};
+type FileFact = { path: string; kind: string; mode: number; digest: string | null };
+type Snapshot = { revision: string; tree: string; status: string; index: string; files: FileFact[] };
+type Result = { code: number | null; signal: string | null; error: string | null; stdout: string; stderr: string };
+type Run = (label: string, executable: string, args: string[], cwd: string, expected?: number) => Promise<Result>;
+type Binding = {
+  repository: string; source: Source; cohort: string; authority: string;
+  registryBlob: string; registryDigest: string; recordDigest: string;
+  eventDigest: string; closureDigest: string; controllerIntegrity: string; kernelIntegrity: string;
+};
+type Context = {
+  binding: Binding; driver: string; consumer: string; root: string; evidence: string;
+  node24: string; node26: string; corepack: string; controller: string; run: Run;
+  rootIdentity: Row;
+};
+
+const sources: Readonly<Record<string, Source>> = {
+  "agent-teams-ai/agent-runtime": {
+    id: "1314129620", revision: "be8a55df3f5cf177a08fe7e2c5492c957872cbaf",
+    tree: "aa357eee0fbb68a0c32cf796a7cebed6a0728d54", pnpm: "11.18.0",
+  },
+  "agent-teams-ai/agent-teams-token": {
+    id: "1348461381", revision: "8ca6627167bfbc2ffa6be93be1e58b48be94536f",
+    tree: "514fc5c77623b125aac56f55a4fd467bf55558d2", pnpm: "11.24.0",
+  },
+};
+const sourceCohort = "docs-2026-10-03-stable31";
+const profilePath = "architecture/foundation/docs-consumer-integration.json";
+const newFiles = [
+  ".github/workflows/docs-retained-lifecycle.yml",
+  "scripts/diagnostics/docs-retained-lifecycle.binding.json",
+  "scripts/diagnostics/docs-retained-lifecycle.ts",
+  "tsconfig.docs-retained-lifecycle.json",
+].toSorted();
+const sha256 = (bytes: Uint8Array | string): string =>
+  "sha256:" + createHash("sha256").update(bytes).digest("hex");
+const object = (value: unknown): Row => {
+  assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
+  return value as Row;
+};
+const array = (value: unknown): unknown[] => { assert.ok(Array.isArray(value)); return value; };
+const text = (value: unknown): string => { assert.equal(typeof value, "string"); return value as string; };
+const json = (bytes: Uint8Array | string): Row =>
+  object(JSON.parse(typeof bytes === "string" ? bytes : Buffer.from(bytes).toString("utf8")));
+const readJson = async (path: string): Promise<Row> => json(await readFile(path));
+const saveJson = async (path: string, value: unknown): Promise<void> =>
+  writeFile(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+
+function digest(value: unknown): string {
+  const result = text(value);
+  assert.match(result, /^sha256:(?!0{64}$)[a-f0-9]{64}$/u);
+  return result;
+}
+function sha(value: unknown): string {
+  const result = text(value);
+  assert.match(result, /^(?!0{40}$)[a-f0-9]{40}$/u);
+  return result;
+}
+function integrity(value: unknown): string {
+  const result = text(value);
+  assert.match(result, /^sha512-[A-Za-z0-9+/]{86}==$/u);
+  return result;
+}
+function selectedBinding(value: Row): Binding {
+  assert.equal(value["schemaVersion"], 1);
+  const repository = text(value["repository"]);
+  const source = sources[repository];
+  assert.ok(source, "Only the two reviewed consumer sources are supported.");
+  assert.deepEqual(value["source"], source);
+  assert.equal(value["sourceCohort"], sourceCohort);
+  const target = object(value["target"]);
+  const authority = object(value["authority"]);
+  const controller = object(value["controller"]);
+  assert.equal(controller["version"], "0.9.0");
+  assert.equal(controller["kernelVersion"], "0.5.2");
+  assert.equal(controller["releaseRevision"], "9285758e4bfb0bec9e67d8577162a34c158ef3ca");
+  const cohort = text(target["cohortId"]);
+  assert.match(cohort, /^docs-[a-z0-9][a-z0-9.-]{0,127}$/u);
+  return {
+    repository, source, cohort, authority: sha(authority["revision"]),
+    registryBlob: sha(authority["registryBlob"]), registryDigest: digest(authority["registryDigest"]),
+    recordDigest: digest(target["recordDigest"]), eventDigest: digest(target["qualificationEventDigest"]),
+    closureDigest: digest(target["runtimeClosureDigest"]),
+    controllerIntegrity: integrity(controller["integrity"]), kernelIntegrity: integrity(controller["kernelIntegrity"]),
+  };
+}
+function commandRunner(evidence: string): Run {
+  let sequence = 0;
+  return async (label, executable, args, cwd, expected = 0) => {
+    assert.match(label, /^[a-z0-9-]+$/u);
+    const startedAt = new Date().toISOString();
+    const result = await new Promise<Result>((complete) => {
+      execFile(executable, args, {
+        cwd, env: { ...process.env }, encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+        timeout: 30 * 60 * 1000,
+      }, (error, stdout, stderr) => complete({
+        code: error === null ? 0 : typeof error.code === "number" ? error.code : null,
+        signal: error?.signal ?? null, error: error?.message ?? null, stdout, stderr,
+      }));
+    });
+    const name = String(++sequence).padStart(3, "0") + "-" + label;
+    await saveJson(join(evidence, "commands", name + ".json"), {
+      executable, args, cwd, startedAt, finishedAt: new Date().toISOString(), ...result,
+    });
+    assert.equal(result.signal, null, label + " received a signal.");
+    assert.equal(result.code, expected, label + ": " + result.stderr.slice(-4000) + result.stdout.slice(-4000));
+    return result;
+  };
+}
+async function git(context: Context, label: string, args: string[], root = context.consumer): Promise<string> {
+  return (await context.run(label, "git", args, root)).stdout.trim();
+}
+async function identity(root: string): Promise<Row> {
+  const info = await lstat(root, { bigint: true });
+  assert.ok(info.isDirectory() && !info.isSymbolicLink());
+  assert.equal(await realpath(root), root);
+  return { root, device: info.dev.toString(), inode: info.ino.toString(), birthtimeNs: info.birthtimeNs.toString() };
+}
+async function assertRoot(context: Context): Promise<void> {
+  assert.deepEqual(await identity(context.consumer), context.rootIdentity);
+}
+function contained(root: string, path: string): string {
+  assert.ok(path.length > 0 && !isAbsolute(path) && !path.includes("\\") && !path.includes("\0"));
+  assert.ok(!path.split("/").some((part) => part === "" || part === "." || part === ".."));
+  const actual = resolve(root, path);
+  assert.ok(actual.startsWith(root + sep));
+  return actual;
+}
+async function fileFact(root: string, path: string): Promise<FileFact> {
+  const location = contained(root, path);
+  const info = await lstat(location, { bigint: true });
+  assert.ok(info.isFile() || info.isSymbolicLink(), "Unexpected source object: " + path);
+  const bytes = info.isSymbolicLink() ? await readlink(location, { encoding: "buffer" }) : await readFile(location);
+  const after = await lstat(location, { bigint: true });
+  for (const field of ["dev", "ino", "size", "mtimeNs", "ctimeNs"] as const) assert.equal(after[field], info[field]);
+  return { path, kind: info.isFile() ? "file" : "symlink", mode: Number(info.mode & 0o777n), digest: sha256(bytes) };
+}
+async function snapshot(context: Context, label: string): Promise<Snapshot> {
+  await assertRoot(context);
+  const raw = (await context.run(label + "-paths", "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], context.consumer)).stdout;
+  const paths = [...new Set(raw.split("\0").filter(Boolean))].toSorted();
+  assert.ok(paths.length > 0 && paths.length <= 20000);
+  const files: FileFact[] = [];
+  for (const path of paths) files.push(await fileFact(context.consumer, path));
+  const value = {
+    revision: await git(context, label + "-head", ["rev-parse", "HEAD"]),
+    tree: await git(context, label + "-tree", ["rev-parse", "HEAD^{tree}"]),
+    status: (await context.run(label + "-status", "git",
+      ["status", "--porcelain=v1", "-z", "--untracked-files=all"], context.consumer)).stdout,
+    index: sha256((await context.run(label + "-index", "git", ["ls-files", "--stage", "-z"], context.consumer)).stdout),
+    files,
+  };
+  await assertRoot(context);
+  await saveJson(join(context.evidence, "inventories", label + ".json"), value);
+  return value;
+}
+async function boundedGet(context: Context, label: string, url: string, maximum: number): Promise<Buffer> {
+  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+  assert.equal(response.status, 200, label + " HTTP status");
+  assert.ok(response.body);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    assert.ok(size <= maximum, label + " exceeds bound");
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  await writeFile(join(context.evidence, "inputs", label), bytes, { flag: "wx", mode: 0o600 });
+  return bytes;
+}
+async function publishedArchive(context: Context, name: string, version: string, expected: string): Promise<void> {
+  const stem = name.split("/")[1]!;
+  const metadata = json(await boundedGet(context, stem + "-metadata.json",
+    "https://registry.npmjs.org/" + encodeURIComponent(name) + "/" + version, 2 * 1024 * 1024));
+  assert.equal(metadata["name"], name);
+  assert.equal(metadata["version"], version);
+  const dist = object(metadata["dist"]);
+  assert.equal(dist["integrity"], expected);
+  const url = "https://registry.npmjs.org/" + name + "/-/" + stem + "-" + version + ".tgz";
+  assert.equal(dist["tarball"], url);
+  const bytes = await boundedGet(context, stem + "-" + version + ".tgz", url, 32 * 1024 * 1024);
+  assert.equal("sha512-" + createHash("sha512").update(bytes).digest("base64"), expected);
+}
+async function prepareController(context: Context): Promise<void> {
+  const registry = await boundedGet(context, "central-qualified-registry.json",
+    "https://raw.githubusercontent.com/agent-teams-ai/.github/" + context.binding.authority + "/governance/docs-qualified-cohorts.json",
+    2 * 1024 * 1024);
+  assert.equal(sha256(registry), context.binding.registryDigest);
+  assert.equal(createHash("sha1").update("blob " + registry.length + "\0").update(registry).digest("hex"),
+    context.binding.registryBlob);
+  await publishedArchive(context, "@agent-teams/docs-protocol-agent-teams", "0.9.0", context.binding.controllerIntegrity);
+  await publishedArchive(context, "@agent-teams/repository-mutation", "0.5.2", context.binding.kernelIntegrity);
+  const root = join(context.root, "controller");
+  await mkdir(root);
+  await saveJson(join(root, "package.json"), {
+    name: "disposable-retained-controller", private: true, type: "module", packageManager: "pnpm@11.20.0",
+    dependencies: { "@agent-teams/docs-protocol-agent-teams": "0.9.0", "@agent-teams/repository-mutation": "0.5.2" },
+  });
+  await context.run("controller-install", context.node24, [context.corepack, "pnpm@11.20.0", "install",
+    "--ignore-scripts", "--ignore-pnpmfile", "--engine-strict", "--strict-peer-dependencies",
+    "--registry=https://registry.npmjs.org/"], root);
+  for (const [name, version] of [["docs-protocol-agent-teams", "0.9.0"], ["repository-mutation", "0.5.2"]]) {
+    const manifest = await readJson(join(root, "node_modules/@agent-teams", name!, "package.json"));
+    assert.equal(manifest["name"], "@agent-teams/" + name);
+    assert.equal(manifest["version"], version);
+  }
+  context.controller = await realpath(join(root, "node_modules/@agent-teams/docs-protocol-agent-teams"));
+  const yaml: unknown = createRequire(join(context.controller, "package.json"))("yaml");
+  const parse = object(yaml)["parse"];
+  assert.ok(typeof parse === "function");
+  const lockBytes = await readFile(join(root, "pnpm-lock.yaml"));
+  const parsedLock: unknown = parse(lockBytes.toString("utf8"), { uniqueKeys: true });
+  const lock = object(parsedLock), packages = object(lock["packages"]);
+  assert.equal(String(lock["lockfileVersion"]), "9.0");
+  const imported = object(object(object(lock["importers"])["."])["dependencies"]);
+  for (const [name, version, expected] of [
+    ["@agent-teams/docs-protocol-agent-teams", "0.9.0", context.binding.controllerIntegrity],
+    ["@agent-teams/repository-mutation", "0.5.2", context.binding.kernelIntegrity],
+  ] as const) {
+    const coordinate = object(imported[name]);
+    assert.equal(coordinate["specifier"], version); assert.equal(coordinate["version"], version);
+    assert.equal(object(object(packages[name + "@" + version])["resolution"])["integrity"], expected);
+  }
+  await writeFile(join(context.evidence, "inputs", "controller-pnpm-lock.yaml"), lockBytes, { flag: "wx" });
+}
+async function barrier(context: Context, label: string): Promise<void> {
+  const script = "import {inspectKnownFileTransactionBarrier} from '@agent-teams/repository-mutation';"
+    + "console.log(JSON.stringify(await inspectKnownFileTransactionBarrier({consumerRoot:process.argv[1]})));";
+  const result = await context.run(label + "-barrier", context.node24,
+    ["--input-type=module", "--eval", script, context.consumer], join(context.root, "controller"));
+  assert.equal(json(result.stdout)["state"], "idle");
+}
+function image(value: unknown): Image {
+  const row = object(value);
+  const contentBase64 = text(row["contentBase64"]);
+  assert.equal(Buffer.from(contentBase64, "base64").toString("base64"), contentBase64);
+  const mode = row["mode"];
+  assert.ok(mode === 0o644 || mode === 0o755);
+  const valueDigest = digest(row["digest"]);
+  assert.equal(sha256(Buffer.from(contentBase64, "base64")), valueDigest);
+  assert.equal(row["size"], Buffer.from(contentBase64, "base64").length);
+  return { contentBase64, mode, digest: valueDigest };
+}
+function operations(value: unknown): Operation[] {
+  const rows = array(object(value)["operations"]);
+  assert.ok(rows.length > 0 && rows.length <= 9);
+  const values = rows.map((value) => {
+    const row = object(value), precondition = object(row["precondition"]);
+    assert.equal(precondition["state"], "known-file");
+    const preimages = array(precondition["acceptedPreimages"]);
+    assert.equal(preimages.length, 1);
+    return { path: text(row["path"]), before: image(preimages[0]), after: image(row["postimage"]) };
+  });
+  assert.equal(new Set(values.map((row) => row.path)).size, values.length);
+  return values;
+}
+async function assertImages(context: Context, selected: Selection, source: boolean): Promise<void> {
+  for (const entry of selected.operations) {
+    const expected = source ? entry.before : entry.after;
+    const path = contained(context.consumer, entry.path);
+    assert.deepEqual(await readFile(path), Buffer.from(expected.contentBase64, "base64"));
+    assert.equal((await lstat(path)).mode & 0o777, expected.mode);
+  }
+}
+function targetBinding(value: unknown, binding: Binding): void {
+  const cohort = object(value);
+  assert.equal(cohort["schemaVersion"], 3);
+  assert.equal(cohort["cohortId"], binding.cohort);
+  assert.equal(cohort["recordDigest"], binding.recordDigest);
+  assert.equal(cohort["qualificationEventDigest"], binding.eventDigest);
+  const runtime = object(cohort["runtime"]);
+  assert.equal(runtime["selectedLane"], "node-26-managed-qualified");
+  assert.deepEqual(runtime["qualificationRuntime"], {
+    nodeVersion: "26.12.1", pnpmVersion: "11.20.0", platform: "linux", architecture: "x64",
+  });
+  assert.deepEqual(runtime["runtimeClosure"], {
+    domain: "agent-teams.docs-runtime-closure/v2", digest: binding.closureDigest,
+  });
+  assert.ok(array(cohort["upgradeFrom"]).includes(sourceCohort));
+  assert.ok(array(cohort["rollbackTo"]).includes(sourceCohort));
+  const packages = object(cohort["packages"]);
+  const expected = { repositoryMutation: "0.5.2", documentAuthoring: "0.3.9", docsProtocol: "0.7.0",
+    docsProtocolAgentTeams: "0.9.0", engineeringFoundation: "4.2.0" };
+  assert.deepEqual(Object.keys(packages).toSorted(), Object.keys(expected).toSorted());
+  for (const [name, version] of Object.entries(expected)) assert.equal(object(packages[name])["version"], version);
+  assert.equal(object(packages["docsProtocolAgentTeams"])["integrity"], binding.controllerIntegrity);
+  assert.equal(object(packages["repositoryMutation"])["integrity"], binding.kernelIntegrity);
+}
+async function cli(context: Context, label: string, args: string[], expected = 0): Promise<Row> {
+  await assertRoot(context);
+  const result = await context.run(label, context.node24,
+    [join(context.controller, "dist/cli.js"), ...args, "--consumer", context.consumer, "--json"],
+    context.consumer, expected);
+  await assertRoot(context);
+  const value = json(result.stdout);
+  assert.equal(value["schemaVersion"], 1);
+  return value;
+}
+async function prepare(context: Context, label: string): Promise<Selection> {
+  const proof = join(context.root, "proofs", label + ".json");
+  const result = await cli(context, label, ["upgrade", "--to", context.binding.cohort,
+    "--authority-revision", context.binding.authority, "--source-generation", "2", "--target-generation", "3",
+    "--prepare", "--restoration-proof", proof]);
+  assert.equal(result["outcome"], "prepared");
+  assert.deepEqual(result["issues"], []);
+  const retained = object(result["preparation"]);
+  assert.equal(retained["path"], proof + ".prepared");
+  const path = text(retained["path"]), bytes = await readFile(path), expected = digest(retained["digest"]);
+  assert.equal(sha256(bytes), expected);
+  const value = json(bytes);
+  assert.equal(value["schemaVersion"], 1);
+  assert.equal(value["protocol"], "agent-teams.managed-generation3-preparation/v1");
+  assert.equal(value["sourceGeneration"], 2); assert.equal(value["targetGeneration"], 3);
+  assert.equal(value["sourceRevision"], context.binding.source.revision);
+  assert.equal(value["sourceTree"], context.binding.source.tree);
+  assert.equal(value["initialProofPath"], proof);
+  assert.deepEqual(value["consumer"], { ...context.rootIdentity, repository: {
+    provider: "github", id: context.binding.source.id, nameWithOwner: context.binding.repository,
+  } });
+  assert.equal(object(value["sourceCohort"])["cohortId"], sourceCohort);
+  targetBinding(value["targetCohort"], context.binding);
+  assert.equal(object(value["controller"])["version"], "0.9.0");
+  assert.equal(object(value["kernel"])["version"], "0.5.2");
+  const selected = { path, digest: expected, bytes, proof, value, operations: operations(value["plan"]) };
+  await assertImages(context, selected, true);
+  await barrier(context, label);
+  return selected;
+}
+function finalizeArguments(context: Context, selected: Selection, expected = selected.digest): string[] {
+  return ["finalize", "--from", sourceCohort, "--to", context.binding.cohort,
+    "--source-generation", "2", "--target-generation", "3", "--preparation", selected.path,
+    "--expect", expected, "--proof", selected.proof];
+}
+function receipt(result: Row, selected: Selection, replay: boolean): void {
+  assert.equal(result["outcome"], "upgraded");
+  assert.deepEqual(result["issues"], []);
+  const observed = object(result["receipt"]);
+  assert.equal(observed["planDigest"], object(selected.value["plan"])["planDigest"]);
+  assert.equal(observed["outcome"], replay ? "already-satisfied" : "applied");
+  const actual = array(observed["operations"]).map(object).map((row) => ({
+    path: row["path"], outcome: row["outcome"], resultDigest: row["resultDigest"],
+  }));
+  assert.deepEqual(actual, selected.operations.map((row) => ({
+    path: row.path, outcome: replay ? "already-satisfied" : "replaced", resultDigest: row.after.digest,
+  })));
+}
+function assertRefusal(result: Row, message: string): void {
+  assert.equal(result["command"], "consumer.finalize");
+  assert.equal(result["outcome"], "blocked");
+  assert.deepEqual(result["issues"], [{
+    code: "DOCS_CONSUMER_EXECUTION_FAILURE", severity: "error", subject: "finalize", message,
+  }]);
+}
+async function absent(path: string): Promise<void> {
+  await assert.rejects(lstat(path), { code: "ENOENT" });
+}
+async function targetCheck(context: Context, label: string, sourceManifest: Row): Promise<void> {
+  const manifest = await readJson(join(context.consumer, "package.json"));
+  assert.equal(manifest["packageManager"], "pnpm@11.20.0");
+  assert.equal(object(manifest["engines"])["node"], object(sourceManifest["engines"])["node"]);
+  assert.equal(await readFile(join(context.consumer, ".node-version"), "utf8"), "26.12.1\n");
+  const profile = await readJson(join(context.consumer, profilePath));
+  assert.equal(profile["schemaVersion"], 4);
+  targetBinding(profile["cohort"], context.binding);
+  const result = await context.run(label + "-current", context.node26,
+    [join(context.consumer, "node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js"),
+      "check", "--consumer", context.consumer, "--json"], context.consumer);
+  const observed = json(result.stdout);
+  assert.equal(observed["outcome"], "current"); assert.deepEqual(observed["issues"], []);
+  await barrier(context, label);
+}
+async function targetEvidence(context: Context, label: string, original: Snapshot, selected: Selection): Promise<Snapshot> {
+  await assertImages(context, selected, false);
+  const observed = await snapshot(context, label);
+  assert.equal(observed.revision, original.revision); assert.equal(observed.tree, original.tree);
+  assert.equal(observed.index, original.index);
+  const originalByPath = new Map(original.files.map((entry) => [entry.path, entry]));
+  assert.deepEqual(observed.files.map((entry) => entry.path), original.files.map((entry) => entry.path));
+  const changed = observed.files.filter((entry) =>
+    JSON.stringify(entry) !== JSON.stringify(originalByPath.get(entry.path))).map((entry) => entry.path).toSorted();
+  assert.deepEqual(changed, selected.operations.map((entry) => entry.path).toSorted());
+  await writeFile(join(context.evidence, "inputs", label + "-pnpm-lock.yaml"),
+    await readFile(join(context.consumer, "pnpm-lock.yaml")), { flag: "wx" });
+  const diff = await context.run(label + "-diff", "git", ["diff", "--no-ext-diff", "--no-textconv", "--binary", "HEAD", "--"], context.consumer);
+  await writeFile(join(context.evidence, "inputs", label + ".patch"), diff.stdout, { flag: "wx" });
+  return observed;
+}
+async function lifecycle(context: Context, original: Snapshot, manifest: Row): Promise<void> {
+  const first = await prepare(context, "first-prepare");
+  assert.deepEqual(await snapshot(context, "after-prepare"), original);
+  const wrong = "sha256:" + (first.digest[7] === "0" ? "1" : "0") + first.digest.slice(8);
+  assertRefusal(await cli(context, "wrong-digest-refusal", finalizeArguments(context, first, wrong), 3),
+    "Managed restoration: preparation differs from separately selected digest.");
+  assert.deepEqual(await snapshot(context, "after-refusal"), original);
+  assert.deepEqual(await readFile(first.path), first.bytes);
+  await absent(first.proof); await absent(first.proof + ".receipt"); await barrier(context, "after-refusal");
+  const activated = await cli(context, "first-finalize", finalizeArguments(context, first));
+  receipt(activated, first, false);
+  const completion = await readFile(first.proof);
+  assert.equal(object(activated["restoration"])["digest"], sha256(completion));
+  assert.equal(object(activated["restoration"])["path"], first.proof);
+  const completed = json(completion);
+  assert.equal(completed["schemaVersion"], 1);
+  assert.equal(completed["protocol"], "agent-teams.managed-generation3-completion/v1");
+  assert.equal(completed["preparationDigest"], first.digest);
+  assert.equal(completed["activation"], "verified-current-v3");
+  assert.deepEqual(completed["receipt"], activated["receipt"]);
+  const companion = await readFile(first.proof + ".receipt");
+  assert.deepEqual(json(companion), { preparationDigest: first.digest, receipt: activated["receipt"] });
+  const target = await targetEvidence(context, "first-target", original, first);
+  await targetCheck(context, "first-target", manifest);
+  const replayed = await cli(context, "fresh-process-replay", finalizeArguments(context, first));
+  receipt(replayed, first, true);
+  assert.deepEqual(await readFile(first.proof), completion);
+  assert.deepEqual(await readFile(first.proof + ".receipt"), companion);
+  assert.deepEqual(await snapshot(context, "after-replay"), target);
+  const restored = await cli(context, "restore-original", ["restore", "--from", context.binding.cohort,
+    "--to", sourceCohort, "--source-generation", "3", "--target-generation", "2",
+    "--preparation", first.path, "--expect", first.digest]);
+  assert.equal(restored["outcome"], "restored"); assert.deepEqual(restored["issues"], []);
+  assert.equal(restored["proofDigest"], first.digest);
+  await assertImages(context, first, true);
+  assert.deepEqual(await snapshot(context, "restored-source"), original);
+  await barrier(context, "restored-source");
+  assertRefusal(await cli(context, "completed-selection-refusal", finalizeArguments(context, first), 3),
+    "Managed restoration: completed selection cannot silently publish again after rollback.");
+  assert.deepEqual(await snapshot(context, "after-completed-refusal"), original);
+  assert.deepEqual(await readFile(first.path), first.bytes);
+  assert.deepEqual(await readFile(first.proof), completion);
+  await barrier(context, "after-completed-refusal");
+  const second = await prepare(context, "second-prepare");
+  assert.notEqual(second.digest, first.digest);
+  assert.deepEqual(await snapshot(context, "after-second-prepare"), original);
+  receipt(await cli(context, "second-finalize", finalizeArguments(context, second)), second, false);
+  await targetCheck(context, "second-target", manifest);
+  const final = await targetEvidence(context, "second-target", original, second);
+  assert.deepEqual(final, target);
+  assert.deepEqual(await readFile(first.path), first.bytes);
+  assert.deepEqual(await readFile(first.proof), completion);
+  assert.deepEqual(await readFile(first.proof + ".receipt"), companion);
+  await saveJson(join(context.evidence, "success.json"), {
+    outcome: "passed", repository: context.binding.repository, source: context.binding.source,
+    target: context.binding.cohort, authorityRevision: context.binding.authority, root: context.rootIdentity,
+    firstPreparationDigest: first.digest, secondPreparationDigest: second.digest,
+    controller: first.value["controller"], kernel: first.value["kernel"],
+    prePublicationWrongDigestRefusal: true, freshProcessReplay: "already-satisfied",
+    originalRestoration: "exact", completedSelectionReuse: "refused", freshReapply: "exact-target",
+    interruptedJournalCompensation: "not-executed", finalNativeProductGates: "separate-required",
+    artifactResumeAuthority: false,
+  });
+}
+async function prerequisites(context: Context): Promise<{ original: Snapshot; manifest: Row }> {
+  assert.equal(process.platform, "linux"); assert.equal(process.arch, "x64");
+  assert.equal(process.versions.node, "24.22.3");
+  assert.equal(process.env["GITHUB_ACTIONS"], "true");
+  assert.equal(process.env["GITHUB_REPOSITORY"], context.binding.repository);
+  assert.equal(process.env["GITHUB_REPOSITORY_ID"], context.binding.source.id);
+  assert.equal(process.env["GITHUB_EVENT_NAME"], "push");
+  assert.equal(process.env["GITHUB_REF"], "refs/heads/diagnostic/docs-retained-lifecycle-20261129");
+  assert.equal(await git(context, "driver-head", ["rev-parse", "HEAD"], context.driver), process.env["GITHUB_SHA"]);
+  const changes = (await git(context, "driver-only-added-files",
+    ["diff", "--name-status", "--no-renames", context.binding.source.revision, "HEAD", "--"], context.driver))
+    .split("\n").filter(Boolean).map((line) => line.split("\t"));
+  assert.deepEqual(changes.map(([status, path]) => [status, path]).sort((a, b) => text(a[1]).localeCompare(text(b[1]))),
+    newFiles.map((path) => ["A", path]).sort((a, b) => text(a[1]).localeCompare(text(b[1]))));
+  const original = await snapshot(context, "original-source");
+  assert.equal(original.revision, context.binding.source.revision);
+  assert.equal(original.tree, context.binding.source.tree); assert.equal(original.status, "");
+  const profile = await readJson(join(context.consumer, profilePath));
+  assert.equal(profile["schemaVersion"], 3);
+  assert.deepEqual(profile["repository"], { provider: "github", id: context.binding.source.id, nameWithOwner: context.binding.repository });
+  assert.equal(object(profile["cohort"])["cohortId"], sourceCohort);
+  const manifest = await readJson(join(context.consumer, "package.json"));
+  assert.equal(manifest["packageManager"], "pnpm@" + context.binding.source.pnpm);
+  assert.equal(await readFile(join(context.consumer, ".node-version"), "utf8"), "26.11.1\n");
+  await writeFile(join(context.evidence, "inputs", "source-pnpm-lock.yaml"), await readFile(join(context.consumer, "pnpm-lock.yaml")), { flag: "wx" });
+  assert.equal((await context.run("node24-version", context.node24, ["--version"], context.root)).stdout.trim(), "v24.22.3");
+  assert.equal((await context.run("node26-version", context.node26, ["--version"], context.root)).stdout.trim(), "v26.12.1");
+  assert.equal((await context.run("corepack-version", context.node24, [context.corepack, "--version"], context.root)).stdout.trim(), "0.36.0");
+  const store = await realpath(text(process.env["npm_config_store_dir"]));
+  assert.ok(store.startsWith(context.root + sep));
+  assert.equal(await realpath(text(process.env["COREPACK_HOME"])), join(context.root, "corepack"));
+  for (const version of [context.binding.source.pnpm, "11.20.0"]) {
+    assert.equal((await context.run("retain-pnpm-" + version.replaceAll(".", "-"), context.node24,
+      [context.corepack, "pnpm@" + version, "--version"], context.root)).stdout.trim(), version);
+    assert.equal((await context.run("store-pnpm-" + version.replaceAll(".", "-"), context.node24,
+      [context.corepack, "pnpm@" + version, "config", "get", "store-dir"], context.root)).stdout.trim(), store);
+  }
+  return { original, manifest };
+}
+async function main(): Promise<void> {
+  const driver = await realpath(fileURLToPath(new URL("../..", import.meta.url)));
+  const binding = selectedBinding(await readJson(join(driver, "scripts/diagnostics/docs-retained-lifecycle.binding.json")));
+  const root = await realpath(text(process.env["LIFECYCLE_ROOT"]));
+  const consumer = await realpath(join(text(process.env["GITHUB_WORKSPACE"]), "consumer"));
+  assert.ok(root !== consumer && !root.startsWith(consumer + sep) && !consumer.startsWith(root + sep));
+  assert.ok(driver !== consumer && !driver.startsWith(consumer + sep) && !consumer.startsWith(driver + sep));
+  assert.ok(root !== driver && !root.startsWith(driver + sep) && !driver.startsWith(root + sep));
+  const evidence = join(root, "evidence");
+  await mkdir(evidence);
+  for (const directory of ["commands", "inventories", "inputs"]) await mkdir(join(evidence, directory));
+  await mkdir(join(root, "proofs"));
+  const context: Context = {
+    binding, driver, consumer, root, evidence, controller: "",
+    node24: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"])),
+    node26: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE"])),
+    corepack: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT"])),
+    rootIdentity: await identity(consumer), run: commandRunner(evidence),
+  };
+  try {
+    await saveJson(join(evidence, "execution.json"), {
+      binding, github: Object.fromEntries(["GITHUB_REPOSITORY", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ID",
+        "GITHUB_RUN_ATTEMPT", "GITHUB_SHA", "GITHUB_EVENT_NAME", "GITHUB_REF"].map((key) => [key, process.env[key]])),
+      node24: context.node24, node26: context.node26, corepack: context.corepack,
+      controllerCache: process.env["COREPACK_HOME"], pnpmStore: process.env["npm_config_store_dir"],
+    });
+    const { original, manifest } = await prerequisites(context);
+    await prepareController(context);
+    await barrier(context, "original-source");
+    await lifecycle(context, original, manifest);
+  } catch (error) {
+    await saveJson(join(evidence, "failure.json"), {
+      outcome: "failed", message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      preservePhysicalRoot: context.consumer, evidenceIsPortableResumeAuthority: false,
+    });
+    throw error;
+  }
+}
+await main();

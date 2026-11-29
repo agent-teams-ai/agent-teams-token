@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "agent-teams-ai/agent-teams-token",
+  "source": {
+    "id": "1348461381",
+    "revision": "8ca6627167bfbc2ffa6be93be1e58b48be94536f",
+    "tree": "514fc5c77623b125aac56f55a4fd467bf55558d2",
+    "pnpm": "11.24.0"
+  },
+  "sourceCohort": "docs-2026-10-03-stable31",
+  "target": null,
+  "authority": null,
+  "controller": {
+    "version": "0.9.0",
+    "kernelVersion": "0.5.2",
+    "releaseRevision": "9285758e4bfb0bec9e67d8577162a34c158ef3ca",
+    "integrity": null,
+    "kernelIntegrity": null
+  }
+}
