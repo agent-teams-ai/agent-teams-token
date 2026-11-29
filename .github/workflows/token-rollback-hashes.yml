@@ -1,0 +1,98 @@
+name: Token rollback hash maintenance diagnostic
+
+on:
+  push:
+    branches: [diagnostic/token-native-rollback-hashes-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-rollback-hashes-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  hash-maintenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CANDIDATE_SHA: 88a2ebc3aeab4e01c0761cca0d2e555a89cc32f6
+      CANDIDATE_TREE: bcc4e79001951dc1e93e5f0a1dfc1a37464b0051
+    steps:
+      - name: Checkout reviewed maintenance driver
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          path: driver
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout exact clean integration candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 88a2ebc3aeab4e01c0761cca0d2e555a89cc32f6
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind the exact source and finite diagnostic scope
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = agent-teams-ai/agent-teams-token
+          test "$GITHUB_REPOSITORY_ID" = 1348461381
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/diagnostic/token-native-rollback-hashes-20261129
+          test "$(git -C driver rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C consumer rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C consumer rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test -z "$(git -C consumer status --porcelain)"
+          test "$(git -C driver diff --name-status --no-renames "$CANDIDATE_SHA" HEAD --)" = "$(printf 'A\t.github/workflows/token-rollback-hashes.yml')"
+          maintenanceRoot="$RUNNER_TEMP/token-rollback-hashes-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$maintenanceRoot"
+          mkdir -m 700 "$maintenanceRoot/temporary" "$maintenanceRoot/evidence"
+          printf 'HASH_MAINTENANCE_ROOT=%s\n' "$maintenanceRoot" >> "$GITHUB_ENV"
+          printf 'AGTMAI_ROLLBACK_TMPDIR=%s\n' "$maintenanceRoot/temporary" >> "$GITHUB_ENV"
+          git -C consumer ls-files --stage -z > "$maintenanceRoot/evidence/source-index.before"
+          git -C consumer log -1 --format=fuller > "$maintenanceRoot/evidence/source-commit.txt"
+          cp consumer/tooling/toolchain.lock.json "$maintenanceRoot/evidence/"
+          for slice in local-solana deployment-plan slither; do
+            cp "consumer/architecture/rollback/$slice.json" "$maintenanceRoot/evidence/$slice.manifest.json"
+          done
+      - name: Fetch the checksum-bound Core toolchain
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap fetch 2>&1 | tee "$HASH_MAINTENANCE_ROOT/evidence/core-fetch.log"
+          ./dev bootstrap install --offline 2>&1 | tee "$HASH_MAINTENANCE_ROOT/evidence/core-install.log"
+          test "$(.tools/bin/node --version)" = v26.12.1
+          test -z "$(git status --porcelain)"
+      - name: Calculate proposed hashes through the production owner
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          for slice in local-solana deployment-plan slither; do
+            .tools/bin/node scripts/rollback/prove-slices.mjs \
+              "--print-hashes=$slice" "--expected-sha=$CANDIDATE_SHA" \
+              > "$HASH_MAINTENANCE_ROOT/evidence/$slice.hashes.json" \
+              2> "$HASH_MAINTENANCE_ROOT/evidence/$slice.maintenance.log"
+            printf 'TOKEN_ROLLBACK_HASHES_BEGIN_V1 %s %s\n' "$CANDIDATE_SHA" "$slice"
+            cat "$HASH_MAINTENANCE_ROOT/evidence/$slice.hashes.json"
+            printf 'TOKEN_ROLLBACK_HASHES_END_V1 %s %s\n' "$CANDIDATE_SHA" "$slice"
+            cat "$HASH_MAINTENANCE_ROOT/evidence/$slice.maintenance.log"
+          done
+          git ls-files --stage -z > "$HASH_MAINTENANCE_ROOT/evidence/source-index.after"
+          cmp "$HASH_MAINTENANCE_ROOT/evidence/source-index.before" "$HASH_MAINTENANCE_ROOT/evidence/source-index.after"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain)"
+          printf 'TOKEN_ROLLBACK_HASH_MAINTENANCE_COMPLETE candidate=%s full-proof=not-executed\n' "$CANDIDATE_SHA"
+      - name: Preserve maintenance output and failures
+        if: ${{ always() && env.HASH_MAINTENANCE_ROOT != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: token-rollback-hash-maintenance-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.HASH_MAINTENANCE_ROOT }}/evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
