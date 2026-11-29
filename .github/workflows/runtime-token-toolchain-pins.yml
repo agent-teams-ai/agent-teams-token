@@ -1,0 +1,121 @@
+name: Verified Runtime Token toolchain pins
+
+on:
+  push:
+    branches: [diagnostic/runtime-token-toolchain-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-token-toolchain-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verified-toolchain-pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact diagnostic source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify actual official archives and derive missing binary pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = agent-teams-ai/agent-teams-token
+          test "$GITHUB_REPOSITORY_ID" = 1348461381
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/diagnostic/runtime-token-toolchain-20261129
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, subprocess, tarfile, urllib.request
+          base = "8ca6627167bfbc2ffa6be93be1e58b48be94536f"
+          source = subprocess.check_output(["git", "diff", "--name-status", "--no-renames", base, "HEAD", "--"], text=True)
+          assert source == "A\t.github/workflows/runtime-token-toolchain-pins.yml\n"
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / ("verified-toolchain-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"])
+          root.mkdir()
+          downloads = root / "downloads"; downloads.mkdir()
+          evidence = root / "evidence"; evidence.mkdir()
+          def acquire(url, path, maximum):
+              request = urllib.request.Request(url, headers={"User-Agent": "agent-teams-toolchain-pin-verification/1"})
+              size = 0
+              with urllib.request.urlopen(request, timeout=90) as response, path.open("xb") as output:
+                  assert response.status == 200 and response.url == url
+                  while True:
+                      block = response.read(1024 * 1024)
+                      if not block: break
+                      size += len(block); assert size <= maximum
+                      output.write(block)
+              assert size > 0
+              return path.read_bytes()
+          sums_url = "https://nodejs.org/dist/v26.12.1/SHASUMS256.txt"
+          sums = acquire(sums_url, evidence / "node-v26.12.1-SHASUMS256.txt", 1024 * 1024)
+          expected = {
+              "node-v26.12.1-linux-x64.tar.xz": "6170b2d474e1c626f43cff3adc118df9fe3b573258a4fc3d850c8dbc6b079bbd",
+              "node-v26.12.1-darwin-arm64.tar.gz": "1901d539912c02afa10d1cc126943a8855a7eedebe830119463470db5e6c59e8",
+          }
+          rows = [line.split() for line in sums.decode("utf8").splitlines() if line.strip()]
+          assert all(len(row) == 2 for row in rows)
+          archives = {}
+          for filename, digest in expected.items():
+              matches = [row[0] for row in rows if row[1] == filename]
+              assert matches == [digest]
+              url = "https://nodejs.org/dist/v26.12.1/" + filename
+              data = acquire(url, downloads / filename, 256 * 1024 * 1024)
+              actual = hashlib.sha256(data).hexdigest(); assert actual == digest
+              archives[filename] = {"url": url, "bytes": len(data), "sha256": actual}
+          member_name = "node-v26.12.1-linux-x64/bin/node"
+          with tarfile.open(downloads / "node-v26.12.1-linux-x64.tar.xz", "r:xz") as archive:
+              matches = [member for member in archive.getmembers() if member.name == member_name]
+              assert len(matches) == 1 and matches[0].isfile()
+              member = matches[0]; assert 0 < member.size <= 512 * 1024 * 1024
+              stream = archive.extractfile(member); assert stream is not None
+              hasher = hashlib.sha256(); binary_size = 0
+              while True:
+                  block = stream.read(1024 * 1024)
+                  if not block: break
+                  binary_size += len(block); assert binary_size <= member.size
+                  hasher.update(block)
+              assert binary_size == member.size
+              linux_binary = {"archiveMember": member_name, "bytes": binary_size, "sha256": hasher.hexdigest()}
+          pnpm_metadata_url = "https://registry.npmjs.org/pnpm/11.20.0"
+          metadata_bytes = acquire(pnpm_metadata_url, evidence / "pnpm-11.20.0-metadata.json", 2 * 1024 * 1024)
+          metadata = json.loads(metadata_bytes)
+          assert metadata["name"] == "pnpm" and metadata["version"] == "11.20.0"
+          pnpm_url = "https://registry.npmjs.org/pnpm/-/pnpm-11.20.0.tgz"
+          pnpm_sri = "sha512-mm8zCpW2ZEbqCI+vFSFAWooB8H/ecSTMmVjf7VLUu0NnN+ZbCPhfN7Rvy6N1CSVYrFEmK4FoRLIvY0Bu0Wa/7g=="
+          assert metadata["dist"]["tarball"] == pnpm_url and metadata["dist"]["integrity"] == pnpm_sri
+          pnpm = acquire(pnpm_url, downloads / "pnpm-11.20.0.tgz", 64 * 1024 * 1024)
+          assert "sha512-" + base64.b64encode(hashlib.sha512(pnpm).digest()).decode("ascii") == pnpm_sri
+          assert hashlib.sha1(pnpm).hexdigest() == metadata["dist"]["shasum"]
+          report = {
+              "schemaVersion": 1, "scope": "actual-official-archive-and-member-hashes-only",
+              "repository": os.environ["GITHUB_REPOSITORY"], "repositoryId": os.environ["GITHUB_REPOSITORY_ID"],
+              "sourceRevision": os.environ["GITHUB_SHA"], "runId": int(os.environ["GITHUB_RUN_ID"]),
+              "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "consumerBase": base,
+              "nodeChecksums": {"url": sums_url, "bytes": len(sums), "sha256": hashlib.sha256(sums).hexdigest()},
+              "nodeArchives": archives, "linuxNodeBinary": linux_binary,
+              "pnpm": {"version": "11.20.0", "url": pnpm_url, "bytes": len(pnpm),
+                  "integrity": pnpm_sri, "sha256": hashlib.sha256(pnpm).hexdigest(),
+                  "metadataUrl": pnpm_metadata_url, "metadataSha256": hashlib.sha256(metadata_bytes).hexdigest()},
+              "downloadedSoftwareExecuted": False, "consumerFilesChanged": False,
+          }
+          with (evidence / "verified-toolchain-pins.json").open("x") as output:
+              json.dump(report, output, indent=2); output.write("\n")
+          assert subprocess.check_output(["git", "status", "--porcelain"], text=True) == ""
+          print("TOOLCHAIN_PINS_V1 " + json.dumps(report, separators=(",", ":")))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("TOOLCHAIN_PIN_EVIDENCE=" + str(evidence) + "\n")
+          PY
+      - name: Preserve verified public metadata and observed pins
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: verified-toolchain-pins-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.TOOLCHAIN_PIN_EVIDENCE }}
+          if-no-files-found: error
+          retention-days: 14
