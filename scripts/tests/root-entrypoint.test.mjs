@@ -107,7 +107,7 @@ function prepareBootstrapArchiveFixture(fixture, { snapshotAttack } = {}) {
   writeExecutable(
     join(nodeBin, "node"),
     "#!/bin/bash\n"
-      + "if [[ \"${1:-}\" == --version ]]; then printf '%s\\n' v26.11.1; exit 0; fi\n"
+      + "if [[ \"${1:-}\" == --version ]]; then printf '%s\\n' v26.12.1; exit 0; fi\n"
       + "if [[ \"${1:-}\" == *toolchain-cleanup.mjs ]]; then "
       + `exec '${process.execPath}' "$@"; fi\n`
       + "for token_test_fd in 7 8 9 10 11 12; do "
@@ -184,9 +184,9 @@ function bootstrapFixtureHost() {
       platform: "linux-x64",
       extension: "tar.xz",
       createFlag: "-cJf",
-      productionArchive: "node-v26.11.1-linux-x64.tar.xz",
-      productionDirectory: "node-v26.11.1-linux-x64",
-      productionSha256: "3883bfc73f9a680ca4eab04b196068aaaab1373ffa77d8fc1a4408222495b651",
+      productionArchive: "node-v26.12.1-linux-x64.tar.xz",
+      productionDirectory: "node-v26.12.1-linux-x64",
+      productionSha256: "6170b2d474e1c626f43cff3adc118df9fe3b573258a4fc3d850c8dbc6b079bbd",
     };
   }
   if (process.platform === "darwin" && process.arch === "arm64") {
@@ -194,9 +194,9 @@ function bootstrapFixtureHost() {
       platform: "darwin-arm64",
       extension: "tar.gz",
       createFlag: "-czf",
-      productionArchive: "node-v26.11.1-darwin-arm64.tar.gz",
-      productionDirectory: "node-v26.11.1-darwin-arm64",
-      productionSha256: "d916511b55965e91be7a88e17f88d895b6793ceaba3e6c9b194aefe51c2c65ac",
+      productionArchive: "node-v26.12.1-darwin-arm64.tar.gz",
+      productionDirectory: "node-v26.12.1-darwin-arm64",
+      productionSha256: "1901d539912c02afa10d1cc126943a8855a7eedebe830119463470db5e6c59e8",
     };
   }
   throw new Error(`unsupported bootstrap fixture host ${process.platform}-${process.arch}`);
@@ -339,7 +339,7 @@ test("doctor runs package checks after Node and pnpm authority passes", (context
   const fixture = installFixture(context);
   const result = doctor(fixture);
   assert.equal(result.status, 0, result.lines.join("\n"));
-  assert.match(result.lines.join("\n"), /PACKAGE_OK tool=pnpm expectedVersion=11\.24\.0/u);
+  assert.match(result.lines.join("\n"), /PACKAGE_OK tool=pnpm expectedVersion=11\.20\.0/u);
   assert.doesNotMatch(result.lines.join("\n"), /PACKAGE_CHECKS_BLOCKED/u);
 });
 
@@ -348,7 +348,7 @@ test("doctor never invokes a pnpm wrapper rejected by complete-tree inspection",
   const marker = join(fixture.root, "rejected-pnpm-wrapper-executed");
   writeExecutable(
     join(fixture.toolsRoot, "bin", "pnpm"),
-    `#!/bin/bash\nprintf executed > '${marker}'\nprintf '11.24.0\\n'\n`,
+    `#!/bin/bash\nprintf executed > '${marker}'\nprintf '11.20.0\\n'\n`,
   );
   const result = doctor(fixture);
   assert.equal(result.status, 1);
@@ -362,7 +362,7 @@ test("doctor never invokes a Node binary rejected by complete-tree inspection", 
   const marker = join(fixture.root, "rejected-node-executed");
   writeExecutable(
     join(fixture.toolsRoot, "node-test-linux-x64", "bin", "node"),
-    `#!/bin/bash\nprintf executed > '${marker}'\nprintf 'v26.11.1\\n'\n`,
+    `#!/bin/bash\nprintf executed > '${marker}'\nprintf 'v26.12.1\\n'\n`,
   );
   const result = doctor(fixture);
   assert.equal(result.status, 1);
@@ -376,7 +376,7 @@ test("invalid provenance and missing archive authority block package markers", (
     const marker = join(fixture.root, `${authorityFailure}-marker-executed`);
     writeExecutable(
       join(fixture.toolsRoot, "bin", "pnpm"),
-      `#!/bin/bash\nprintf executed > '${marker}'\nprintf '11.24.0\\n'\n`,
+      `#!/bin/bash\nprintf executed > '${marker}'\nprintf '11.20.0\\n'\n`,
     );
     if (authorityFailure === "provenance") {
       const provenance = join(fixture.toolsRoot, "pnpm-test", provenanceFile);

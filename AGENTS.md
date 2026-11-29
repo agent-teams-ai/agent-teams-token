@@ -22,10 +22,11 @@ Hard rules:
 - do not implement the CCIP pool adapter or monitor before the protocol-line ADR;
 - do not market expected profit, guaranteed returns, or investment upside.
 
-Active development default: Node `26.11.1`, authorized by the owner on
-2026-10-11. Keep the explicit Node `24.21.0` compatibility CI lanes and
-historical receipts. Existing dated Node 24/26.10.0 evidence does not qualify
-this migration. Do not relax engine-strict or change dependency pins.
+Active development default: Node `26.12.1` for the managed Docs generation 3
+cohort. The owner-authorized Node `26.11.1` cutover on 2026-10-11 remains
+historical evidence. Keep the explicit Node `24.21.0` compatibility CI lanes
+and historical receipts. Existing dated Node 24/26.10.0 evidence does not
+qualify this migration. Do not relax engine-strict or change dependency pins.
 
 Start with:
 
@@ -49,8 +50,9 @@ Documentation authoring route:
   immutable history; new ADRs use the profile's `ADR-NNNN` identity;
 - new documents use only the authorable `adr`, `architecture`, and
   `open-decision` types declared by that profile;
-- Docs Protocol stable8 managed surfaces and qualification v2 integration are
-  active. Do not hand-edit their
+- Docs Protocol managed generation 3 surfaces and qualification input schema v2
+  are selected. The qualification input defines disposable authoring scenarios;
+  it does not certify a later native dependency graph. Do not hand-edit their
   package aliases, managed route block, workflow, managed state, or local
   authoring Skill; use the consumer controller for those surfaces;
 - the canonical authoring profile uses Foundation profile v3 with inline owner

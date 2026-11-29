@@ -120,7 +120,7 @@ test("actual pnpm commands ignore inherited pnpmfile, proxy and Node preload aut
   writeFileSync(join(root, ".pnpmfile.cjs"), readFileSync(pnpmfile));
   writeFileSync(join(root, "package.json"), JSON.stringify({
     name: "agtmai-pnpm-authority-probe",
-    packageManager: "pnpm@11.24.0",
+    packageManager: "pnpm@11.20.0",
     private: true,
     version: "1.0.0",
   }) + "\n");

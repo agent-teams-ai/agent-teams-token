@@ -1,5 +1,34 @@
 # Agent Teams token: живой план Ethereum ↔ Solana на Chainlink CCIP
 
+## Managed Docs and native tooling correction, 2026-11-29
+
+The current migration selects Node `26.12.1`, pnpm `11.20.0`, Docs Protocol
+`0.7.0`, managed adapter `0.9.0` and Engineering Foundation `4.2.0`,
+while preserving the consumer Node 24/26 engine range and explicit Node
+`24.21.0` compatibility gates. The 2026-10-11 controller refusal below remains
+historical evidence; the supported generation 2 to 3 lifecycle now has a
+[completed disposable Token run](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46221655102).
+
+The confirmed plan correction is that this migration also needs the released
+technical-preset owner. Foundation 4.2 does not export the former TypeScript
+or Oxlint preset paths. Its
+[published usage contract](https://github.com/agent-teams-ai/engineering-foundation/blob/9285758e4bfb0bec9e67d8577162a34c158ef3ca/packages/engineering-foundation/README.md)
+requires a direct development dependency on `stack-toolchain`. Select the exact
+published `0.4.0` through the existing catalog and development-only policy;
+retain all compiler strictness, lint budgets, checked paths and existing scripts.
+
+Acceptance still requires a genuine final native lock accepted by the existing
+managed closure contract. A successful managed cycle before this dependency
+addition does not qualify a later re-resolved graph. Reconcile the native Host
+inputs through the supported managed route and repeat the lifecycle where its
+inputs change; do not edit qualified closure digests or physical receipts.
+Then refresh the whole-lock advisory observation and the three production
+rollback hash projections, run `check:changed`, both Node compatibility lanes,
+the complete native CI and `check:linux` with its full rollback proof.
+The [current checkpoint](STATUS.md#managed-docs-and-native-tooling-integration-2026-11-29)
+records the bounded completed evidence and pending work. Existing dated
+receipts, accepted ADRs and public-network restrictions remain in force.
+
 ## Owner Node default migration, 2026-10-11
 
 The owner selects Node `26.11.1` as the active development/bootstrap/CI default.

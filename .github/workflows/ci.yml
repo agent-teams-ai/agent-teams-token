@@ -76,7 +76,7 @@ jobs:
           ./dev bootstrap verify --offline --scope=solana
           ./dev doctor --scope=core
           test "$(command -v pnpm)" = "$PWD/.tools/bin/pnpm"
-          test "$(pnpm --version)" = "11.24.0"
+          test "$(pnpm --version)" = "11.20.0"
       - name: Stage finite public SDK check inputs
         env: *rollback-runner-environment
         id: stage-pinned-sdk-inputs

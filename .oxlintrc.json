@@ -1,7 +1,7 @@
 {
   "extends": [
-    "./node_modules/@agent-teams/engineering-foundation/presets/oxlint/node.json",
-    "./node_modules/@agent-teams/engineering-foundation/presets/oxlint/maintainability.json"
+    "./node_modules/stack-toolchain/presets/oxlint/node.json",
+    "./node_modules/stack-toolchain/presets/oxlint/maintainability.json"
   ],
   "ignorePatterns": [
     ".local/**",

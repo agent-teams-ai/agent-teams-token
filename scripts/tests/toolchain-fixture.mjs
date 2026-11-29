@@ -63,8 +63,8 @@ export function makeFixture() {
   mkdirSync(join(pnpmPayload, "dist"));
   writeFileSync(join(pnpmPayload, "bin", "pnpm.cjs"), "import('./pnpm.mjs');\n");
   writeFileSync(join(pnpmPayload, "bin", "pnpm.mjs"), "await import('../dist/pnpm.mjs');\n", { mode: 0o755 });
-  writeFileSync(join(pnpmPayload, "dist", "pnpm.mjs"), "process.stdout.write('11.24.0\\n');\n");
-  writeFileSync(join(pnpmPayload, "package.json"), '{"name":"pnpm","version":"11.24.0"}\n');
+  writeFileSync(join(pnpmPayload, "dist", "pnpm.mjs"), "process.stdout.write('11.20.0\\n');\n");
+  writeFileSync(join(pnpmPayload, "package.json"), '{"name":"pnpm","version":"11.20.0"}\n');
   const pnpmArchive = join(artifacts, "pnpm-test.tgz");
   execFileSync("tar", ["-czf", pnpmArchive, "-C", join(root, "pnpm-payload"), "package"]);
 
@@ -206,7 +206,7 @@ function packageTool(version) {
 function packageManagerTool(path) {
   return {
     scope: "genesis-core-package-manager",
-    version: "11.24.0",
+    version: "11.20.0",
     source: "https://fixtures.invalid/pnpm-test.tgz",
     sha256: digest(path),
     archive: "tar.gz",

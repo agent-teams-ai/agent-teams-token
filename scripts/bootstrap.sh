@@ -31,18 +31,18 @@ esac
 case "$(/usr/bin/uname -s):$(/usr/bin/uname -m)" in
   Darwin:arm64)
     token_platform=darwin-arm64
-    token_node_archive=node-v26.11.1-darwin-arm64.tar.gz
-    token_node_directory=node-v26.11.1-darwin-arm64
-    token_node_url=https://nodejs.org/dist/v26.11.1/node-v26.11.1-darwin-arm64.tar.gz
-    token_node_sha256=d916511b55965e91be7a88e17f88d895b6793ceaba3e6c9b194aefe51c2c65ac
+    token_node_archive=node-v26.12.1-darwin-arm64.tar.gz
+    token_node_directory=node-v26.12.1-darwin-arm64
+    token_node_url=https://nodejs.org/dist/v26.12.1/node-v26.12.1-darwin-arm64.tar.gz
+    token_node_sha256=1901d539912c02afa10d1cc126943a8855a7eedebe830119463470db5e6c59e8
     token_node_tar_flag=-xzf
     ;;
   Linux:x86_64)
     token_platform=linux-x64
-    token_node_archive=node-v26.11.1-linux-x64.tar.xz
-    token_node_directory=node-v26.11.1-linux-x64
-    token_node_url=https://nodejs.org/dist/v26.11.1/node-v26.11.1-linux-x64.tar.xz
-    token_node_sha256=3883bfc73f9a680ca4eab04b196068aaaab1373ffa77d8fc1a4408222495b651
+    token_node_archive=node-v26.12.1-linux-x64.tar.xz
+    token_node_directory=node-v26.12.1-linux-x64
+    token_node_url=https://nodejs.org/dist/v26.12.1/node-v26.12.1-linux-x64.tar.xz
+    token_node_sha256=6170b2d474e1c626f43cff3adc118df9fe3b573258a4fc3d850c8dbc6b079bbd
     token_node_tar_flag=-xJf
     ;;
   *)
@@ -525,7 +525,7 @@ token_prepare_pinned_node() {
     "$token_node_stage_inode")
   [[ "$token_node_stage_custody_sha256" =~ ^[a-f0-9]{64}$ ]]
   token_pinned_node_trusted=true
-  [[ "$(token_run_node --version)" == v26.11.1 ]]
+  [[ "$(token_run_node --version)" == v26.12.1 ]]
 }
 
 case "$token_mode" in

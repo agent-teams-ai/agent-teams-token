@@ -1,5 +1,5 @@
 {
-  "extends": "@agent-teams/engineering-foundation/presets/typescript/node.json",
+  "extends": "stack-toolchain/presets/typescript/node.json",
   "files": [],
   "references": [
     { "path": "packages/domain" },

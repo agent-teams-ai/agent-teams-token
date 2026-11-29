@@ -14,19 +14,23 @@ tooling.
   verification.
 - TypeScript 7 for Solana instructions, CCIP tooling, configuration, monitor,
   web application, and cross-chain test harness.
-- Engineering Foundation 1.4.0 (exact [package pin](package.json) and
-  [toolchain authority](tooling/toolchain.lock.json)) for dev-only dependency, architecture,
-  documentation, ADR, suppression and quality-gate policy.
+- Engineering Foundation 4.2.0 (exact [package pin](package.json) and
+  [toolchain authority](tooling/toolchain.lock.json)) for dev-only dependency,
+  architecture, ADR, suppression and quality-gate policy.
+- Docs Protocol 0.7.0 with managed adapter 0.9.0 for repository documentation;
+  Stack Toolchain 0.4.0 supplies the published TypeScript and Oxlint presets.
+  [Migration status](docs/STATUS.md#managed-docs-and-native-tooling-integration-2026-11-29)
+  separates the observed managed lifecycle from final native qualification.
 - Agave local validator and LiteSVM for local Solana testing.
 - Docker only for Linux CI parity and supporting services.
 - No custom Rust program in the MVP.
 
 ## Local workflow
 
-The active default is checksum-pinned Node `26.11.1`; CI retains Node `24.21.0`
+The active default is checksum-pinned Node `26.12.1`; CI retains Node `24.21.0`
 compatibility lanes. Package engines continue accepting both supported majors.
 Node 26 does not bundle Corepack: the repository bootstrap uses its existing
-checksum-pinned pnpm `11.24.0` archive with the selected Node executable.
+checksum-pinned pnpm `11.20.0` archive with the selected Node executable.
 
 ```bash
 ./dev bootstrap

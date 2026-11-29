@@ -344,7 +344,7 @@ test("owned environment files contain no public RPC, secret material or floating
 
 test("environment PATH keeps verified Core tools ahead of the package-manager bin", () => {
   const environmentText = readFileSync(join(repositoryRoot, "scripts/env.sh"), "utf8");
-  const node = environmentText.indexOf("node-v26.11.1-$token_env_platform/bin");
+  const node = environmentText.indexOf("node-v26.12.1-$token_env_platform/bin");
   const foundry = environmentText.indexOf("foundry-v1.8.0-$token_env_platform");
   const solc = environmentText.indexOf("solc-v0.8.36-$token_env_platform");
   const agave = environmentText.indexOf("agave-v4.2.1-$token_env_platform/bin");
@@ -366,7 +366,7 @@ test("package-manager policy disables implicit downloads and the final check has
   assert.match(npmrc, /^package-manager-strict-version=true$/m);
   assert.match(npmrc, /^registry=https:\/\/registry\.npmjs\.org\/$/m);
   assert.match(lock, /^  autoInstallPeers: false$/m);
-  assert.equal(packageJson.packageManager, "pnpm@11.24.0");
+  assert.equal(packageJson.packageManager, "pnpm@11.20.0");
   for (const command of ["test:linux-parity", "genesis:vector:check", "security:check", "test:local-evm:built", "test:local-solana", "test:deployment-plan", "security:slither:test"]) {
     assert.match(packageJson.scripts.check, new RegExp(`pnpm ${command.replaceAll(":", "\\:")}`));
   }
