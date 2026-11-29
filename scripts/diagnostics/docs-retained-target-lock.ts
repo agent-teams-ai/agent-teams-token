@@ -19,6 +19,7 @@ type Document = {
   toJS(options: { maxAliasCount: number }): unknown;
   deleteIn(path: string[]): boolean; setIn(path: string[], value: unknown): void;
   getIn(path: string[], keepScalar: boolean): unknown;
+  createNode(value: unknown): unknown;
   toString(options: { lineWidth: number; flowCollectionPadding: boolean }): string;
 };
 type Binding = {
@@ -276,7 +277,9 @@ export async function buildSelectedTargetLock(request: Request): Promise<Selecte
     const retained = row(row(source.document.toJS({ maxAliasCount: 0 }))[section]);
     for (const [key, value] of Object.entries(row(target[section]))) {
       // Keep an existing shared/orphan node verbatim, including its original optional flag.
-      if (!Object.hasOwn(retained, key)) source.document.setIn([section, key], value);
+      if (!Object.hasOwn(retained, key)) {
+        source.document.setIn([section, key], source.document.createNode(value));
+      }
     }
   }
   const roots = row(row(row(target["importers"])["."])["devDependencies"]);
