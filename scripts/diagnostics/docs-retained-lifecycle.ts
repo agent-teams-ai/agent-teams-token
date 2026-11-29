@@ -5,6 +5,7 @@ import { lstat, mkdir, readFile, readlink, realpath, writeFile } from "node:fs/p
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { buildSelectedTargetLock, type SelectedTargetLock } from "./docs-retained-target-lock.ts";
 
 type Row = Record<string, unknown>;
 type Source = { id: string; revision: string; tree: string; pnpm: string };
@@ -26,7 +27,7 @@ type Binding = {
 type Context = {
   binding: Binding; driver: string; consumer: string; root: string; evidence: string;
   node24: string; node26: string; corepack: string; controller: string; run: Run;
-  rootIdentity: Row;
+  rootIdentity: Row; selectedTargetLock: SelectedTargetLock | null;
 };
 
 const sources: Readonly<Record<string, Source>> = {
@@ -50,6 +51,7 @@ const newFiles = [
   ".github/workflows/docs-retained-lifecycle.yml",
   "scripts/diagnostics/docs-retained-lifecycle.binding.json",
   "scripts/diagnostics/docs-retained-lifecycle.ts",
+  "scripts/diagnostics/docs-retained-target-lock.ts",
   "tsconfig.docs-retained-lifecycle.json",
 ].toSorted();
 const sha256 = (bytes: Uint8Array | string): string =>
@@ -245,6 +247,21 @@ async function prepareController(context: Context): Promise<void> {
   }
   await writeFile(join(context.evidence, "inputs", "controller-pnpm-lock.yaml"), lockBytes, { flag: "wx" });
 }
+async function prepareSelectedTargetLock(context: Context, original: Snapshot): Promise<void> {
+  const closureUrl = "https://raw.githubusercontent.com/agent-teams-ai/.github/" + context.binding.authority
+    + "/governance/docs-runtime-closures/sha256-" + context.binding.closureDigest.slice(7) + ".json";
+  const closureBytes = await boundedGet(context, "qualified-runtime-closure.json", closureUrl, 2 * 1024 * 1024);
+  try {
+    context.selectedTargetLock = await buildSelectedTargetLock({
+      binding: context.binding, controller: context.controller,
+      sourcePath: join(context.consumer, "pnpm-lock.yaml"), output: join(context.evidence, "inputs"),
+      registryBytes: await readFile(join(context.evidence, "inputs", "central-qualified-registry.json")),
+      closureBytes, closureUrl,
+    });
+  } finally {
+    assert.deepEqual(await snapshot(context, "after-target-lock-construction"), original);
+  }
+}
 async function barrier(context: Context, label: string): Promise<void> {
   const script = "import {inspectKnownFileTransactionBarrier} from '@agent-teams/repository-mutation';"
     + "console.log(JSON.stringify(await inspectKnownFileTransactionBarrier({consumerRoot:process.argv[1]})));";
@@ -321,10 +338,15 @@ async function cli(context: Context, label: string, args: string[], expected = 0
   return value;
 }
 async function prepare(context: Context, label: string): Promise<Selection> {
+  const targetLock = context.selectedTargetLock;
+  assert.ok(targetLock);
+  assert.deepEqual(await readFile(targetLock.path), targetLock.bytes);
   const proof = join(context.root, "proofs", label + ".json");
   const result = await cli(context, label, ["upgrade", "--to", context.binding.cohort,
     "--authority-revision", context.binding.authority, "--source-generation", "2", "--target-generation", "3",
-    "--prepare", "--restoration-proof", proof]);
+    "--prepare", "--restoration-proof", proof,
+    "--target-lockfile", targetLock.path, "--target-lockfile-sha256", targetLock.digest]);
+  assert.deepEqual(await readFile(targetLock.path), targetLock.bytes);
   assert.equal(result["outcome"], "prepared");
   assert.deepEqual(result["issues"], []);
   const retained = object(result["preparation"]);
@@ -346,6 +368,10 @@ async function prepare(context: Context, label: string): Promise<Selection> {
   assert.equal(object(value["controller"])["version"], "0.9.0");
   assert.equal(object(value["kernel"])["version"], "0.5.2");
   const selected = { path, digest: expected, bytes, proof, value, operations: operations(value["plan"]) };
+  const lockOperation = selected.operations.find((entry) => entry.path === "pnpm-lock.yaml");
+  assert.ok(lockOperation);
+  assert.equal(lockOperation.after.digest, targetLock.digest);
+  assert.deepEqual(Buffer.from(lockOperation.after.contentBase64, "base64"), targetLock.bytes);
   await assertImages(context, selected, true);
   await barrier(context, label);
   return selected;
@@ -524,6 +550,7 @@ async function lifecycle(context: Context, original: Snapshot, manifest: Row): P
     prePublicationWrongDigestRefusal: true, freshProcessReplay: "already-satisfied",
     originalRestoration: "exact-tracked-source-images-and-index", completedSelectionReuse: "refused",
     freshReapply: "exact-tracked-target-images-and-index", portablePostimageManifestDigest,
+    selectedTargetLockDigest: context.selectedTargetLock!.digest,
     inventoryScope: "tracked and non-ignored untracked paths, Git HEAD/tree/index, unchanged physical root",
     ignoredInstallationState: "owner verified installation; not compared byte for byte to the initial checkout",
     interruptedJournalCompensation: "not-executed", finalNativeProductGates: "separate-required",
@@ -586,7 +613,7 @@ async function main(): Promise<void> {
     node24: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"])),
     node26: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE"])),
     corepack: await realpath(text(process.env["AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT"])),
-    rootIdentity: await identity(consumer), run: commandRunner(evidence),
+    rootIdentity: await identity(consumer), run: commandRunner(evidence), selectedTargetLock: null,
   };
   try {
     await saveJson(join(evidence, "execution.json"), {
@@ -597,6 +624,7 @@ async function main(): Promise<void> {
     });
     const { original, manifest } = await prerequisites(context);
     await prepareController(context);
+    await prepareSelectedTargetLock(context, original);
     await barrier(context, "original-source");
     await lifecycle(context, original, manifest);
   } catch (error) {
