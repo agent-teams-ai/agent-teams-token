@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "repository": {
     "provider": "github",
     "id": "1348461381",
@@ -19,65 +19,78 @@
     "docs"
   ],
   "cohort": {
-    "schemaVersion": 2,
-    "cohortId": "docs-2026-10-03-stable31",
+    "schemaVersion": 3,
+    "cohortId": "docs-2026-11-29-runtime-token-v3",
     "channel": "stable",
-    "recordDigest": "sha256:15ef4d89c312593f5ecee9e0c9890f4ffa487e4d869682dec688460f2f4fc0c8",
-    "qualificationEventDigest": "sha256:7273eab4e9b555bde22a2c89f4b98735c0d668afb6144b5983e030ee942c420f",
-    "eligibleAfter": "2026-10-03T01:37:42Z",
+    "candidateDigest": "sha256:5da6ac4bae85460b3b8d542c6e9ff464fdb8b3fb8431b4a76fc37cb2fc552f64",
+    "recordDigest": "sha256:624908f348b5a8f543e748e9368407a2ef4958a5b74daf78b8a8b6b6899b9d9f",
+    "qualificationEventDigest": "sha256:0953ffa4645af716eb8a5cecc0309c8115c73eb9518701ae4f9e3c1e94228059",
+    "eligibleAfter": "2026-11-29T01:25:27Z",
     "upgradeFrom": [
-      "docs-2026-09-12-stable21",
-      "docs-2026-09-15-stable24",
-      "docs-2026-09-16-stable25",
-      "docs-2026-09-21-stable26",
-      "docs-2026-09-24-stable28"
+      "docs-2026-10-03-stable31"
     ],
     "rollbackTo": [
-      "docs-2026-09-21-stable26"
+      "docs-2026-10-03-stable31"
     ],
     "packages": {
       "repositoryMutation": {
-        "version": "0.2.2",
-        "integrity": "sha512-4G6kkQKA7ua4z9mxxn1XNrBUgngWeQ+UufDnQ34YdYv26DZi1/pUYwGoKajFluhUNDXhvqf4fMJQu0nI6m6jdg=="
+        "version": "0.5.2",
+        "integrity": "sha512-eK/HsE/1qt+TXzrrbggXykZJXloFZfZD0ZlwdGbm2Jc9O6lAlhu7+w9BdSeryX/vCyMYWeRLv38S/7V717RPMg=="
       },
       "documentAuthoring": {
-        "version": "0.3.2",
-        "integrity": "sha512-GzdetjP25KJfThxNk7UhtAZ28rOb6T/rTRrjYSrp2rYaEt0do5XF4pGjIVdeSzh+zXH0ULu58TZsuhOJi0Q0Mw=="
+        "version": "0.3.9",
+        "integrity": "sha512-a6SOuytNOoKJVW+pp51AUMhrjzTvbYvro6nUuAFqmu0l0G63xkSAnhpwlaPJbHSbSBvoIawm8z+nL8OVMFIY3A=="
       },
       "docsProtocol": {
-        "version": "0.6.2",
-        "integrity": "sha512-kqE4pA9/V/MgbOm2nTyfRWU+CuwtAX6pB6WGQauKvvozwS4CzFfJwARTgd91R3yCf6bi5l/kU+mcAe6WVID7aA=="
+        "version": "0.7.0",
+        "integrity": "sha512-ckvYov3PeJpsmc00NzTJmi9ZYdr67jdDLhKQTryd5WqRtSnh3l3jsl3XQSgJ5bVTlU05vcRoPjiRdM0c4mSl2Q=="
       },
       "docsProtocolAgentTeams": {
-        "version": "0.3.2",
-        "integrity": "sha512-JgNRR4x+3ckfzCqadNEJrqIwdZ7Lz1p981sWcqDObviWoK5hmOwu13v8/PO03d1WWUdnunDp8T95PnRbuYfjiQ=="
+        "version": "0.9.0",
+        "integrity": "sha512-H13b1TqJhzPGysaRmkGxqw0VdajjYdJW+LLTVDi+1s8vmo2RmMiZkedOWkF4EGb8Ft+PVHPSnAlD7xFfVAtZ4Q=="
       },
       "engineeringFoundation": {
-        "version": "1.7.2",
-        "integrity": "sha512-2wmq4g8rWgXQ2qBVY2Tb7HVP9LFsuBAUMcDhgCqixLA0RA9H3OrwXy7b7jK2gS6SggK9XCplNb03mVLR2EyzRg=="
+        "version": "4.2.0",
+        "integrity": "sha512-EdrmNHmjHLf/csomH4RAo4qkqjdC8SfJ6/x42Toyizoah4oLBoBaEw86tzrwwhAMfNvjVApvOv5pLvn6gUAc0w=="
       }
     },
     "workflow": {
       "repository": "agent-teams-ai/.github",
       "path": ".github/workflows/docs-protocol-check.yml",
-      "revision": "b30455e32cf5d54ade6d8301637701347e4ce57c",
-      "blobSha": "f1492257de281f40a262042eb989291558147d5f"
+      "revision": "1abb3d62e359b93920360b664bbcc43975954ca1",
+      "blobSha": "714af12998ef140dd55a2ec3057f67775586cfd7"
     },
     "assets": {
       "skillDigest": "sha256:a86d8c9b990124f11b50b1c6703e1aeb5e3b981d51f7e8f5c163c4f5b987d7c5",
-      "callerWorkflowDigest": "sha256:27d2ec2d28219b5d0a3aeaf2bf45480694ea317003799e9e43c04f8d3b73d8b7",
+      "callerWorkflowDigest": "sha256:3a601f4901703ed9199ac2188cd2426892adc081045160dcd188c7b950c34da6",
       "assetCatalogDigest": "sha256:3ec380a1a6dd8534824ba82ff23affba993e19e9cb6b3c5e424ea9973ad686da",
-      "transitionCatalogDigest": "sha256:cefd8c24e93f452884dbff0e94939f694d2c217dedb6a5c8eec97a63e2fc219c"
+      "transitionCatalogDigest": "sha256:605fad26bd2c836e0dcf7484910ee62ac3fba7963bc05c90f8a89f813b41cb4a"
     },
     "schemas": {
-      "consumerIntegration": 3,
-      "managedState": 2,
+      "consumerIntegration": 4,
+      "managedState": 3,
+      "qualificationReceipt": 1,
       "docsProtocol": 1
     },
     "runtime": {
-      "node": ">=24.18.0 <25",
+      "policy": {
+        "id": "agent-teams.docs-protocol-current-policy",
+        "version": "3.1.0",
+        "digest": "sha256:18db0135d1d6191ef78c1feb243f5dc672aaed9985f52be1a72af4fdd7e9bb4e"
+      },
+      "selectedLane": "node-26-managed-qualified",
+      "node": ">=26.12.1 <27",
       "pnpm": ">=11.17.0 <12",
-      "runtimeClosureDigest": "sha256:48dcadfa67bcf5f32e8aa7a510d83e9475335d7153b145ff84f00e9b5da993e2"
+      "qualificationRuntime": {
+        "nodeVersion": "26.12.1",
+        "pnpmVersion": "11.20.0",
+        "platform": "linux",
+        "architecture": "x64"
+      },
+      "runtimeClosure": {
+        "domain": "agent-teams.docs-runtime-closure/v2",
+        "digest": "sha256:9f6614c8e0402b400053af5cb46c422ff237962994b6bcadc58021367d2a806a"
+      }
     }
   }
 }
