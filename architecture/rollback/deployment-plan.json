@@ -81,13 +81,13 @@
   "reverseEdits": [
     {
       "path": ".github/workflows/ci.yml",
-      "beforeSha256": "3f140db84241926bcaa7b1cd938380b62aaf586d7b030b367e6c1270359b77fe",
+      "beforeSha256": "673126e2729b64cb79c8c928cab97a3dd61e96354edf0b38f823cb500eeabc21",
       "afterSha256": "b259b0ea5936b205df69dbb2ac927ec92fe97e8a704713cfece23fe1c71ff68e"
     },
     {
       "path": ".github/workflows/node26-compatibility.yml",
-      "beforeSha256": "efabbc10a43c1d525647b3df14559fad19ccbc0dfde4fd677372148b74c8e420",
-      "afterSha256": "20ca1e02771c8af2d9ccaf20e18ec1b403e4032ebe2b4acb6763abf0b86edefa"
+      "beforeSha256": "193265327ce9aead06d9c88e5fcd2a92c8a0f7cc4e3489e08a07dbe8e4f1cbdb",
+      "afterSha256": "dc15b376e17ac399f9ed5b18204fb2624ed22b7f94330580baf058fd4b25fdb9"
     },
     {
       "path": "architecture/foundation/source-dependencies.yaml",
@@ -96,8 +96,8 @@
     },
     {
       "path": "package.json",
-      "beforeSha256": "abdd0943a66be4ce8adcbf919239db1c00f02da6fbb74ec8974fcf7631a08041",
-      "afterSha256": "0ac6d8f9254a295461ac4043a08e83fa5e7dad0e94c404158014ee9bc675763b"
+      "beforeSha256": "1bbb9bd6013682b1a9279485558c80a5a2af1a37be852f26e8bc344edeb68b96",
+      "afterSha256": "18707aca1af5f7f53e40e3f467ad409adb8ebdd6f2a5f3e42ddd04d570ecc73e"
     },
     {
       "path": "scripts/deployment/estimate-local.ts",
@@ -111,8 +111,8 @@
     },
     {
       "path": "scripts/tests/workflow.test.mjs",
-      "beforeSha256": "4d009bbd9500bcde23d2688804242133fd059fe4f71bf8f85c7590e5f7a5478a",
-      "afterSha256": "0e32cab97db293168d34906318ca00a5e8d93f1cd1e13a457f2c236c2217b7f0"
+      "beforeSha256": "ce529a42b50a3d068df087577d97ca8356d79e8280b7f6eab9cfabcc7ab01e29",
+      "afterSha256": "81259d1e50f2996bd83fd9154b3fdc1f06d60b1307c7b44eed70313e363f40db"
     },
     {
       "path": "tooling/deployment-plan/src/README.md",
