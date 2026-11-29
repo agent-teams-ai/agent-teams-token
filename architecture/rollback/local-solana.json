@@ -66,13 +66,13 @@
   "reverseEdits": [
     {
       "path": ".github/workflows/ci.yml",
-      "beforeSha256": "3f140db84241926bcaa7b1cd938380b62aaf586d7b030b367e6c1270359b77fe",
+      "beforeSha256": "673126e2729b64cb79c8c928cab97a3dd61e96354edf0b38f823cb500eeabc21",
       "afterSha256": "03e8561b5da77a336beff276462457ede9f230435dfedfd715a777d7ab07ed3f"
     },
     {
       "path": ".github/workflows/node26-compatibility.yml",
-      "beforeSha256": "efabbc10a43c1d525647b3df14559fad19ccbc0dfde4fd677372148b74c8e420",
-      "afterSha256": "20ca1e02771c8af2d9ccaf20e18ec1b403e4032ebe2b4acb6763abf0b86edefa"
+      "beforeSha256": "193265327ce9aead06d9c88e5fcd2a92c8a0f7cc4e3489e08a07dbe8e4f1cbdb",
+      "afterSha256": "dc15b376e17ac399f9ed5b18204fb2624ed22b7f94330580baf058fd4b25fdb9"
     },
     {
       "path": "architecture/foundation/source-dependencies.yaml",
@@ -81,8 +81,8 @@
     },
     {
       "path": "package.json",
-      "beforeSha256": "abdd0943a66be4ce8adcbf919239db1c00f02da6fbb74ec8974fcf7631a08041",
-      "afterSha256": "d71075d085e94494d6af6b505e582187a60c3e37383b45fed253324a814dc076"
+      "beforeSha256": "a5fd66f45238503621d356c23d45275e87495cc13c83f9b59f64a96cb949be34",
+      "afterSha256": "46acbaf76ef7ff2e6ec4e1a4aec52ebc57260027a125963b2363ef2302ac920d"
     },
     {
       "path": "scripts/solana/local-fixture.ts",
@@ -91,13 +91,13 @@
     },
     {
       "path": "scripts/tests/workflow.test.mjs",
-      "beforeSha256": "4d009bbd9500bcde23d2688804242133fd059fe4f71bf8f85c7590e5f7a5478a",
-      "afterSha256": "e5d98f93d23e01e961e3ff57203bf4ad7facc38f909829d537891074ea3e5a3b"
+      "beforeSha256": "ce529a42b50a3d068df087577d97ca8356d79e8280b7f6eab9cfabcc7ab01e29",
+      "afterSha256": "02f6bade8d63221bdf0e4b77940d7209d479d1f5e0ece58bb544e802ee477ab7"
     },
     {
       "path": "tooling/toolchain.lock.json",
-      "beforeSha256": "21c4c766855fd8c4c0a19f233a5fc4fdf280e64675616325dcdee8b8a6eb325e",
-      "afterSha256": "3ff7f797635adb2f3db2f838bc7daf5c3012a8d85d1607175f460211d1e56f22"
+      "beforeSha256": "3036b6fef7d2564faf1a31d018ee75e82d1aaf2cd1dfd762686d69bdd11e6273",
+      "afterSha256": "a49be4ea8115b57b74bbfe10e86a5e11fe1fb3435e39459c56ed883038515802"
     },
     {
       "path": "tooling/local-solana/src/README.md",

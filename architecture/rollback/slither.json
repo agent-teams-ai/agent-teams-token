@@ -118,13 +118,13 @@
   "reverseEdits": [
     {
       "path": ".github/workflows/ci.yml",
-      "beforeSha256": "3f140db84241926bcaa7b1cd938380b62aaf586d7b030b367e6c1270359b77fe",
+      "beforeSha256": "673126e2729b64cb79c8c928cab97a3dd61e96354edf0b38f823cb500eeabc21",
       "afterSha256": "64302086ad270b5ed3b04ed08607180e0054007ebe7d7b7cafcc75c4ad22f5b4"
     },
     {
       "path": ".github/workflows/node26-compatibility.yml",
-      "beforeSha256": "efabbc10a43c1d525647b3df14559fad19ccbc0dfde4fd677372148b74c8e420",
-      "afterSha256": "20ca1e02771c8af2d9ccaf20e18ec1b403e4032ebe2b4acb6763abf0b86edefa"
+      "beforeSha256": "193265327ce9aead06d9c88e5fcd2a92c8a0f7cc4e3489e08a07dbe8e4f1cbdb",
+      "afterSha256": "dc15b376e17ac399f9ed5b18204fb2624ed22b7f94330580baf058fd4b25fdb9"
     },
     {
       "path": "architecture/foundation/source-dependencies.yaml",
@@ -133,18 +133,18 @@
     },
     {
       "path": "package.json",
-      "beforeSha256": "abdd0943a66be4ce8adcbf919239db1c00f02da6fbb74ec8974fcf7631a08041",
-      "afterSha256": "fdbc20eb4145dd281704ce87810ee5bab817a87ead31ccd0ed7ae8ab4bc284ca"
+      "beforeSha256": "a5fd66f45238503621d356c23d45275e87495cc13c83f9b59f64a96cb949be34",
+      "afterSha256": "5d52ffea1a95c18bdc389d838529c0817a091ab1cd55b4a99dbdba9cc13dc223"
     },
     {
       "path": "scripts/tests/workflow.test.mjs",
-      "beforeSha256": "4d009bbd9500bcde23d2688804242133fd059fe4f71bf8f85c7590e5f7a5478a",
-      "afterSha256": "fc5ec80a107e0ee6c81d839e0e3c001bd66ebecf688b7e6f82c5fe9389f4d1b8"
+      "beforeSha256": "ce529a42b50a3d068df087577d97ca8356d79e8280b7f6eab9cfabcc7ab01e29",
+      "afterSha256": "505e465bc7ac7f444f89c3e1500d4390c4004b3dbbc93237d83bbb84e0c7b909"
     },
     {
       "path": "tooling/toolchain.lock.json",
-      "beforeSha256": "21c4c766855fd8c4c0a19f233a5fc4fdf280e64675616325dcdee8b8a6eb325e",
-      "afterSha256": "27548678c8089226e7039f43033596e2bb29987f3ead8e56be4db550df55b003"
+      "beforeSha256": "3036b6fef7d2564faf1a31d018ee75e82d1aaf2cd1dfd762686d69bdd11e6273",
+      "afterSha256": "b8bef5a3ad7bb7d7f8459e2a5a9a8fa848960958e32b981c64b000d3af595e79"
     },
     {
       "path": "tooling/security/slither/src/README.md",
