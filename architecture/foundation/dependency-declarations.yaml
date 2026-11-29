@@ -11,6 +11,7 @@ policies:
   developmentOnlyPackages:
     - "@types/node"
     - oxlint
+    - stack-toolchain
     - typescript
   exactRegistryDevelopmentOnlyPackages:
     - "@agent-teams/engineering-foundation"

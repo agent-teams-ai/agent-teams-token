@@ -74,6 +74,7 @@
     "@agent-teams/engineering-foundation": "1.7.2",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
+    "stack-toolchain": "catalog:",
     "typescript": "catalog:",
     "@agent-teams/supply": "workspace:*",
     "@noble/hashes": "catalog:"
