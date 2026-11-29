@@ -134,10 +134,11 @@ async function main(): Promise<void> {
   delete newRemaining[ESLINT_KEY];
   retainedExcept(oldRemaining, newRemaining, [OLD_KEY], "all remaining snapshots");
 
-  assert.deepEqual(inputWorkspace.value, {
+  const expectedWorkspace: Mapping = {
     ...parentWorkspace.value,
     overrides: { [SELECTOR]: "11.0.9" },
-  }, "only the scoped override changes workspace policy");
+  };
+  assert.deepEqual(inputWorkspace.value, expectedWorkspace, "only the scoped override changes workspace policy");
   assert.deepEqual(inputWorkspace.value["allowBuilds"], { "bun@1.4.3": false });
   assert.equal(inputWorkspace.value["autoInstallPeers"], false);
   assert.equal(inputWorkspace.value["catalogMode"], "strict");
