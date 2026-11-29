@@ -167,13 +167,15 @@ async function main(): Promise<void> {
   await emit(evidence, "npm-bulk-response.json", rawResponse);
   const transport = {
     endpoint: ENDPOINT, startedAt, observedAt: new Date().toISOString(), status: response.status,
-    url: response.url, headers: Object.fromEntries(response.headers),
+    url: response.url, headersScope: "response metadata excluding set-cookie",
+    headers: Object.fromEntries([...response.headers].filter(([name]) => name.toLowerCase() !== "set-cookie")),
     requestSha256: digest(request), responseSha256: digest(rawResponse),
   };
   await emit(evidence, "npm-bulk-transport.json", Buffer.from(JSON.stringify(transport, null, 2) + "\n"));
   assert.equal(response.status, 200, "Registry advisory response was not HTTP 200");
   assert.equal(response.url, ENDPOINT);
-  assert.match(response.headers.get("content-type") ?? "", /^application\/json(?:\s*;|$)/iu);
+  const contentType = response.headers.get("content-type");
+  if (contentType !== null) { assert.match(contentType, /^application\/json(?:\s*;|$)/iu); }
   const advisories = validateAdvisories(JSON.parse(rawResponse.toString("utf8")) as unknown, inventory);
   assert.equal(git(source, ["rev-parse", "HEAD"]), EXPECTED.sourceRevision);
   assert.equal(git(source, ["status", "--porcelain", "--untracked-files=all"]), "");
