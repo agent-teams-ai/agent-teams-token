@@ -7,6 +7,8 @@ catalogMode: strict
 autoInstallPeers: false
 allowBuilds:
   'bun@1.4.3': false
+overrides:
+  'eslint@10.3.0>minimatch': 11.0.9
 publicHoistPattern:
   - '@agent-teams/repository-mutation'
 catalog:
