@@ -195,7 +195,7 @@
     },
     {
       "path": "scripts/tests/node26-compatibility.test.mjs",
-      "sha256": "d02204ab1d9dffdade60ff138cc329c6e4ed3f18e46577c66f26d3833f6d435f",
+      "sha256": "efd1015baecdb00c9449974b64006bd145af3f41f3770e370399b1dec76796ac",
       "reason": "Node 26 compatibility assertions remain active in every slice rollback and require the workflow command only while its package script exists"
     },
     {
