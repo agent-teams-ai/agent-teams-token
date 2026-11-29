@@ -4,35 +4,95 @@
 
 The generation 3 candidate selects Docs Protocol `0.7.0`, managed adapter
 `0.9.0` and Engineering Foundation `4.2.0`, with Node `26.12.1` and pnpm
-`11.20.0`. Node 24 remains admitted by the consumer engine range and explicit
-compatibility gates. These tooling changes do not change the earlier public
-TEST CCIP evidence or authorize a public-network action.
+`11.20.0`. Stack Toolchain `0.4.0` supplies the public TypeScript and
+Oxlint presets. Node 24 remains admitted by the consumer engine range and
+explicit compatibility gates. These changes leave the earlier public TEST
+CCIP evidence and public-network approval boundaries intact.
 
-The original
-[managed lifecycle run 46221655102/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46221655102/attempts/1)
-used workflow head `352fddcdab69efb11798a6a9f9d6079f55ac11c6` against consumer
-source `8ca6627167bfbc2ffa6be93be1e58b48be94536f` and completed public prepare,
-wrong-digest refusal without publication, fresh-process finalization, replay,
-managed restoration and fresh preparation/reapply. The exact seven generated
-tracked files were recovered from its bounded transfer. This is the managed
-lifecycle before the later Stack dependency; it is not final native-graph or
-Token product rollback qualification.
+The latest [retained lifecycle 46235564040/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46235564040/attempts/1)
+used workflow head `c7d4b7dda03b6576d4f9d3ff456dfff83020bbdd` against consumer
+Host `de8ed965c7f09d8618f5781ef47826d9b99893e3`. That source includes the exact
+ESLint `10.3.0` peer, `bun@1.4.3: false` build decision and scoped
+`eslint@10.3.0>minimatch: 11.0.9` override, with `autoInstallPeers: false`.
+Its ordinary source lock generation and
+[physical Node 26.11.1/24.21.0 verification](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46234687198/attempts/1)
+passed both frozen strict installs, nine matcher cases on each runtime and
+actual ESLint defect, correction and ignore-selection controls.
 
-The separate
-[111-coordinate lock audit](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46223117989/attempts/1)
-observed zero npm bulk advisories at `2026-11-29T04:04:05.550Z` for lock SHA256
+The public managed cycle completed preparation, wrong-digest refusal,
+fresh-process finalization, replay, restoration, consumed-selection refusal
+and fresh preparation/reapply. Its separate Host inverse restored the four
+changed files to original `8ca6627167bfbc2ffa6be93be1e58b48be94536f` bytes
+and modes, completed a strict frozen source pnpm `11.24.0` install on physical
+Node `24.22.3`, and reapplied the exact clean Host while retaining its HEAD,
+tree, index and physical root. This evidence claims neither byte restoration
+of ignored installation state nor interrupted-journal compensation; no old
+source compiler or managed CLI was executed.
+
+The seven actual tracked postimages preserve the qualified managed closure
+and unchanged foreign projection. Their portable manifest SHA256 is
+`f0ef02c3f8ca6bbe37e975ff91377e048eef736446627404566f7ed196526214`.
+The actual 89,534-byte selected target lock contains 275 physical package
+coordinates and has SHA256
+`e5820b7579f286b1422a34e2afea506aaaa8a8875beef553ead2990bb9a3fc36`.
+Only generated tracked files are adopted; physical selections and receipts
+remain evidence for the disposable root.
+
+The subsequent [complete audit 46236303397/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46236303397/attempts/1)
+bound those bytes to native source
+`a8fd505a912ad52e7ab164bc45f32d5b7f3fbac6`. At
+`2026-11-29T07:04:41.007Z`, the official npm bulk response reported zero
+advisories for all 275 coordinates, including development and platform
+packages. The complete 89,231-byte report SHA256 is
+`14510d8e69c4025af2944b7b8b9db684d48dc25ac695d92acdadd340f2bc0b20`.
+This observation is bound to the audited lock. The candidate advisory policy
+uses `frozenAt: 2026-11-29T00:00:00Z` and `validThrough: 2026-12-29`, preserving
+the same 30-day interval and all seven existing denylist entries. This policy
+renewal is supported by the actual zero-advisory report; final installed
+security, compatibility and product rollback qualification remain separate gates.
+
+The earlier [276-coordinate audit 46232262066/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46232262066/attempts/1)
+on source `88a2ebc3aeab4e01c0761cca0d2e555a89cc32f6` correctly failed at
+`2026-11-29T06:10:24.137Z`.
+[`GHSA-g3hv-75wg-m249`](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+affected its ESLint-selected minimatch `10.2.6`; the advisory range is
+`>=7.0.0 <11.0.1`. The failed report SHA256 remains
+`4220b8b40426e4e5cb8cb2d1b6296ee2f3db8862ed6c33f79767886be3a015f6`.
+That 89,741-byte lock has SHA256
+`65cd67e3d586661afca4f10a1ce7636c20c1b3fea63d5fc51ffaac45c618a5e9`.
+It came from [lifecycle 46231115498/2](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46231115498/attempts/2),
+workflow `1655453935ee5d54197d39368f9a7d0089f4b270` against source
+`fbd029719a08579bacfb478940fff7ee85470c7d`, with portable manifest
+`ea108c1d3ec185e4fc4267476b360d1e6f08600612b39ce9630d90f0e9aed5ad`.
+Its first attempt remains a recorded HTTP 403 authority refusal.
+These records are retained as historical observations.
+
+[Production hash maintenance 46232263421/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46232263421/attempts/1)
+ran the existing local-solana, deployment-plan and slither maintenance commands
+on source `88a2ebc3aeab4e01c0761cca0d2e555a89cc32f6`, producing 25 rows.
+The current candidate reuses those values after exact comparisons of all
+14 before/absence inputs, retained files, operation definitions, owner code
+and external-code bindings. Their execution attribution stays with source
+`88a2ebc3`; no fresh maintenance run is claimed for the new graph.
+Maintenance does not execute or qualify the full product rollback proof.
+
+The original [lifecycle 46221655102/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46221655102/attempts/1)
+used workflow `352fddcdab69efb11798a6a9f9d6079f55ac11c6` against source
+`8ca6627167bfbc2ffa6be93be1e58b48be94536f` and completed the public managed
+cycle before the later Stack dependency. The separate
+[111-coordinate audit](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46223117989/attempts/1)
+observed zero advisories at `2026-11-29T04:04:05.550Z` for lock SHA256
 `f1087aeaa473ba3854acb6fb3f8ab378e041d4a216bff70e7d1b1cf3a5916fcb`.
-That observation remains specific to those bytes and does not cover the next
-lock containing Stack Toolchain.
+Both remain specific to their original source bytes.
 
 [Compatibility run 46224389894/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46224389894/attempts/1)
 at `96a3df861e7500c7a97c7f7b2a7ce54711cd7b4e` passed both strict installs;
-both focused lanes then failed because the old Foundation preset files are
-absent in 4.2. The source correction selects the published `stack-toolchain@0.4.0`
-preset owner and keeps the existing settings and budgets. Its complete final
-lock, new whole-lock audit, rollback hash maintenance, `check:changed`, full
-Node 24/26/native gates and `check:linux` rollback proof remain pending.
-No historical green run is promoted to cover this changed graph.
+both focused lanes then failed because the former Foundation presets are
+absent in 4.2. The published Stack preset replacement preserves the existing
+compiler settings and lint budgets. Current acceptance still requires
+`check:changed`, full Node 24/26/native gates and `check:linux` with its
+product rollback proof. Historical successful runs do
+not qualify the changed graph.
 
 ## Fresh public TEST CCIP qualification, 2026-10-07
 

@@ -19,6 +19,9 @@ tooling.
   architecture, ADR, suppression and quality-gate policy.
 - Docs Protocol 0.7.0 with managed adapter 0.9.0 for repository documentation;
   Stack Toolchain 0.4.0 supplies the published TypeScript and Oxlint presets.
+  The [workspace](pnpm-workspace.yaml) explicitly denies the optional
+  `bun@1.4.3` install script and selects `minimatch@11.0.9` only for
+  `eslint@10.3.0` through a scoped override.
   [Migration status](docs/STATUS.md#managed-docs-and-native-tooling-integration-2026-11-29)
   separates the observed managed lifecycle from final native qualification.
 - Agave local validator and LiteSVM for local Solana testing.
