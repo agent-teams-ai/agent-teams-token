@@ -204,11 +204,13 @@ jobs:
         run: |
           set -euo pipefail
           consumer/.tools/bin/node driver/scripts/diagnostics/eslint-minimatch-compatibility.ts \
-            "$GITHUB_WORKSPACE/consumer" 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/eslint-minimatch-node26.log"
+            "$GITHUB_WORKSPACE/consumer" "$GITHUB_REPOSITORY_ID" \
+            "$GITHUB_REF" "$GITHUB_WORKSPACE" 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/eslint-minimatch-node26.log"
           tokenNode24="$(readlink -f "$(command -v node)")"
           test "$("$tokenNode24" --version)" = v24.21.0
           "$tokenNode24" driver/scripts/diagnostics/eslint-minimatch-compatibility.ts \
-            "$GITHUB_WORKSPACE/consumer24" 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/eslint-minimatch-node24.log"
+            "$GITHUB_WORKSPACE/consumer24" "$GITHUB_REPOSITORY_ID" \
+            "$GITHUB_REF" "$GITHUB_WORKSPACE" 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/eslint-minimatch-node24.log"
           for subject in consumer consumer24; do
             test "$(git -C "$subject" rev-parse HEAD)" = "$HOST_INPUT_SHA"
             test "$(git -C "$subject" rev-parse 'HEAD^{tree}')" = "$HOST_INPUT_TREE"

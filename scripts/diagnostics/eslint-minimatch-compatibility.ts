@@ -16,12 +16,12 @@ function row(value: unknown): Row {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
   return value as Row;
 }
-assert.equal(process.argv.length, 3);
+assert.equal(process.argv.length, 6);
 assert.equal(process.env["GITHUB_REPOSITORY"], "agent-teams-ai/agent-teams-token");
-assert.equal(process.env["GITHUB_REPOSITORY_ID"], "1348461381");
-assert.equal(process.env["GITHUB_REF"], "refs/heads/diagnostic/token-minimatch-host-lock-20261129");
+assert.equal(process.argv[3], "1348461381");
+assert.equal(process.argv[4], "refs/heads/diagnostic/token-minimatch-host-lock-20261129");
 assert.ok(["24.21.0", "26.11.1"].includes(process.versions.node));
-const suppliedRoot = process.argv[2], workspace = process.env["GITHUB_WORKSPACE"];
+const suppliedRoot = process.argv[2], workspace = process.argv[5];
 assert.ok(suppliedRoot !== undefined && workspace !== undefined);
 const root = await realpath(suppliedRoot);
 assert.ok([await realpath(join(workspace, "consumer")), await realpath(join(workspace, "consumer24"))].includes(root));
