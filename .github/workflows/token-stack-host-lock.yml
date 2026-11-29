@@ -1,0 +1,230 @@
+name: Token Stack Host source lock preparation
+
+on:
+  push:
+    branches: [diagnostic/token-stack-host-peer-lock-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-stack-host-lock-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-host-lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOST_INPUT_SHA: aa5b4fe5301dd9310b09cecfd73c71e163829e1b
+      HOST_INPUT_TREE: 60bffd85b9f5eed02b37575eb5802f61e7ab35dc
+      ORIGINAL_SOURCE_SHA: 8ca6627167bfbc2ffa6be93be1e58b48be94536f
+      ORIGINAL_SOURCE_TREE: 514fc5c77623b125aac56f55a4fd467bf55558d2
+    steps:
+      - name: Checkout the reviewed finite driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: driver
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout the exact Host declaration input
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: aa5b4fe5301dd9310b09cecfd73c71e163829e1b
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout a separate exact Node 24 install subject
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: aa5b4fe5301dd9310b09cecfd73c71e163829e1b
+          path: consumer24
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind source declarations and prepare bounded evidence
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = agent-teams-ai/agent-teams-token
+          test "$GITHUB_REPOSITORY_ID" = 1348461381
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/diagnostic/token-stack-host-peer-lock-20261129
+          test "$(git -C driver rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C driver merge-base --is-ancestor "$HOST_INPUT_SHA" HEAD
+          test "$(git -C driver diff --name-status --no-renames "$HOST_INPUT_SHA" HEAD --)" = "$(printf 'A\t.github/workflows/token-stack-host-lock.yml')"
+          git -C consumer merge-base --is-ancestor "$ORIGINAL_SOURCE_SHA" "$HOST_INPUT_SHA"
+          test "$(git -C consumer rev-parse "$ORIGINAL_SOURCE_SHA^{tree}")" = "$ORIGINAL_SOURCE_TREE"
+          test "$(git -C consumer diff --name-status --no-renames "$ORIGINAL_SOURCE_SHA" "$HOST_INPUT_SHA" --)" = "$(printf 'M\tarchitecture/foundation/dependency-declarations.yaml\nM\tpackage.json\nM\tpnpm-workspace.yaml')"
+          test "$(git -C consumer rev-parse "$ORIGINAL_SOURCE_SHA:pnpm-lock.yaml")" = "$(git -C consumer rev-parse HEAD:pnpm-lock.yaml)"
+          tokenHostRoot="$RUNNER_TEMP/token-stack-host-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$tokenHostRoot"
+          mkdir -m 700 "$tokenHostRoot/evidence" "$tokenHostRoot/portable" "$tokenHostRoot/node24-store" "$tokenHostRoot/node24-cache"
+          printf 'TOKEN_HOST_ROOT=%s\n' "$tokenHostRoot" >> "$GITHUB_ENV"
+          for subject in consumer consumer24; do
+            test "$(git -C "$subject" rev-parse HEAD)" = "$HOST_INPUT_SHA"
+            test "$(git -C "$subject" rev-parse 'HEAD^{tree}')" = "$HOST_INPUT_TREE"
+            test -z "$(git -C "$subject" status --porcelain --untracked-files=all)"
+            git -C "$subject" ls-files --stage -z > "$tokenHostRoot/evidence/$subject.index.before"
+          done
+          git -C consumer log -1 --format=fuller > "$tokenHostRoot/evidence/host-input-commit.txt"
+          git -C consumer diff --no-ext-diff --no-renames "$ORIGINAL_SOURCE_SHA" "$HOST_INPUT_SHA" -- > "$tokenHostRoot/evidence/host-declarations.patch"
+          cp consumer/tooling/toolchain.lock.json "$tokenHostRoot/evidence/source-toolchain.lock.json"
+          cp consumer/package.json "$tokenHostRoot/evidence/source-package.json"
+          cp consumer/pnpm-workspace.yaml "$tokenHostRoot/evidence/source-pnpm-workspace.yaml"
+          cp consumer/architecture/foundation/dependency-declarations.yaml "$tokenHostRoot/evidence/source-dependency-declarations.yaml"
+          cp consumer/pnpm-lock.yaml "$tokenHostRoot/evidence/source-pnpm-lock.yaml"
+          jq -e '.packageManager == "pnpm@11.24.0" and .devDependencies["stack-toolchain"] == "catalog:" and .devDependencies.eslint == "catalog:" and .devDependencies["@agent-teams/engineering-foundation"] == "1.7.2" and .devDependencies["@agent-teams/docs-protocol"] == "0.6.2" and .devDependencies["@agent-teams/docs-protocol-agent-teams"] == "0.3.2"' consumer/package.json
+          test "$(cat consumer/.node-version)" = 26.11.1
+          jq -e '.tools.node.version == "26.11.1" and .tools.pnpm.version == "11.24.0" and .tools.typescript.version == "7.0.2" and .tools.pnpm.sha256 == "d1eab2433172661cc36a18ec85fce93f771db1962717329cc01ec9c2824ca24f"' consumer/tooling/toolchain.lock.json
+      - name: Fetch and authenticate the unchanged source Core toolchain
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap fetch 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/core-fetch.log"
+          ./dev bootstrap install --offline 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/core-install.log"
+          ./dev bootstrap verify --offline 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/core-verify.log"
+          test "$(.tools/bin/node --version)" = v26.11.1
+          test "$(./dev bootstrap run-pnpm --version)" = 11.24.0
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Resolve the new foreign dependency through ordinary pnpm
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap run-pnpm install --lockfile-only --ignore-scripts \
+            --config.frozen-lockfile=false --config.engine-strict=true \
+            --config.strict-peer-dependencies=true \
+            2>&1 | tee "$TOKEN_HOST_ROOT/evidence/ordinary-source-resolution.log"
+          test "$(git diff --name-status --no-renames --)" = "$(printf 'M\tpnpm-lock.yaml')"
+          test "$(git status --porcelain --untracked-files=all)" = ' M pnpm-lock.yaml'
+          test ! -L pnpm-lock.yaml
+          test ! -x pnpm-lock.yaml
+          test "$(wc -c < pnpm-lock.yaml)" -le 1048576
+          cp pnpm-lock.yaml "$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml"
+          git diff --no-ext-diff --no-renames -- pnpm-lock.yaml > "$TOKEN_HOST_ROOT/evidence/generated-lock.patch"
+          git diff --exit-code -- . ':!pnpm-lock.yaml'
+          git diff --cached --exit-code
+      - name: Install the actual generated source graph strictly on Node 26
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          test "$(.tools/bin/node --version)" = v26.11.1
+          ./dev bootstrap run-pnpm install --frozen-lockfile --ignore-scripts \
+            --config.engine-strict=true --config.strict-peer-dependencies=true \
+            2>&1 | tee "$TOKEN_HOST_ROOT/evidence/source-frozen-node26.log"
+          cmp pnpm-lock.yaml "$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml"
+          ./dev bootstrap verify --offline 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/core-verify-after-node26.log"
+      - name: Select the exact physical compatibility runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.21.0
+          check-latest: false
+      - name: Install the same generated graph strictly on Node 24
+        working-directory: consumer24
+        run: |
+          set -euo pipefail
+          tokenNode24="$(readlink -f "$(command -v node)")"
+          tokenPnpmEntry="$GITHUB_WORKSPACE/consumer/.tools/pnpm-11.24.0/dist/pnpm.mjs"
+          test "$("$tokenNode24" --version)" = v24.21.0
+          test -f "$tokenPnpmEntry"
+          test ! -L "$tokenPnpmEntry"
+          jq -e '.name == "pnpm" and .version == "11.24.0"' "$GITHUB_WORKSPACE/consumer/.tools/pnpm-11.24.0/package.json"
+          printf '%s  %s\n' 'd1eab2433172661cc36a18ec85fce93f771db1962717329cc01ec9c2824ca24f' "$GITHUB_WORKSPACE/consumer/.tools/downloads/pnpm-11.24.0.tgz" | sha256sum --check
+          tokenNode24Path="$(dirname "$tokenNode24"):/usr/bin:/bin"
+          test "$(env -i PATH="$tokenNode24Path" LANG=C LC_ALL=C TZ=UTC "$tokenNode24" "$tokenPnpmEntry" --version)" = 11.24.0
+          cp "$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml" pnpm-lock.yaml
+          env -i PATH="$tokenNode24Path" LANG=C LC_ALL=C TZ=UTC \
+            "$tokenNode24" "$tokenPnpmEntry" \
+            "--config.store-dir=$TOKEN_HOST_ROOT/node24-store" \
+            "--config.cache-dir=$TOKEN_HOST_ROOT/node24-cache" \
+            --config.ignore-pnpmfile=true --config.userconfig=/dev/null \
+            --config.globalconfig=/dev/null --config.auto-install-peers=false \
+            --config.verify-deps-before-run=false \
+            install --frozen-lockfile --ignore-scripts \
+            --config.engine-strict=true --config.strict-peer-dependencies=true \
+            2>&1 | tee "$TOKEN_HOST_ROOT/evidence/source-frozen-node24.log"
+          cmp pnpm-lock.yaml "$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml"
+          sha256sum "$tokenNode24" > "$TOKEN_HOST_ROOT/evidence/physical-node24.sha256"
+          jq -n --arg path "$tokenNode24" --arg version "$("$tokenNode24" --version)" \
+            --arg sha256 "$(sha256sum "$tokenNode24" | cut -d ' ' -f 1)" \
+            '{path:$path,version:$version,sha256:$sha256}' > "$TOKEN_HOST_ROOT/evidence/physical-node24.json"
+      - name: Assert retained source custody and data-only compiler metadata
+        run: |
+          set -euo pipefail
+          for subject in consumer consumer24; do
+            test "$(git -C "$subject" rev-parse HEAD)" = "$HOST_INPUT_SHA"
+            test "$(git -C "$subject" rev-parse 'HEAD^{tree}')" = "$HOST_INPUT_TREE"
+            test "$(git -C "$subject" status --porcelain --untracked-files=all)" = ' M pnpm-lock.yaml'
+            git -C "$subject" diff --exit-code -- . ':!pnpm-lock.yaml'
+            git -C "$subject" diff --cached --exit-code
+            git -C "$subject" ls-files --stage -z > "$TOKEN_HOST_ROOT/evidence/$subject.index.after"
+            cmp "$TOKEN_HOST_ROOT/evidence/$subject.index.before" "$TOKEN_HOST_ROOT/evidence/$subject.index.after"
+            test ! -L "$subject/pnpm-lock.yaml"
+            test ! -x "$subject/pnpm-lock.yaml"
+            cmp "$subject/pnpm-lock.yaml" "$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml"
+            tokenCompilerManifest="$(readlink -f "$subject/node_modules/typescript/package.json")"
+            jq -e '.name == "typescript" and .version == "7.0.2" and .optionalDependencies["@typescript/typescript-linux-x64"] == "7.0.2"' "$tokenCompilerManifest"
+            tokenNativeManifest="$(dirname "$(dirname "$tokenCompilerManifest")")/@typescript/typescript-linux-x64/package.json"
+            jq -e '.name == "@typescript/typescript-linux-x64" and .version == "7.0.2"' "$tokenNativeManifest"
+            cp "$tokenCompilerManifest" "$TOKEN_HOST_ROOT/evidence/$subject.typescript-manifest.json"
+            cp "$tokenNativeManifest" "$TOKEN_HOST_ROOT/evidence/$subject.native-typescript-manifest.json"
+          done
+          cd consumer
+          ./dev bootstrap verify --offline 2>&1 | tee "$TOKEN_HOST_ROOT/evidence/core-verify-final.log"
+          test "$(git status --porcelain --untracked-files=all)" = ' M pnpm-lock.yaml'
+      - name: Describe and export only the real ordinary lock candidate
+        run: |
+          set -euo pipefail
+          tokenCandidate="$TOKEN_HOST_ROOT/portable/pnpm-lock.yaml"
+          tokenSource="$TOKEN_HOST_ROOT/evidence/source-pnpm-lock.yaml"
+          tokenNode26="$GITHUB_WORKSPACE/consumer/.tools/node-v26.11.1-linux-x64/bin/node"
+          test -f "$tokenCandidate"
+          test ! -L "$tokenCandidate"
+          test "$(wc -c < "$tokenCandidate")" -le 1048576
+          jq -n \
+            --arg driver "$GITHUB_SHA" --arg input "$HOST_INPUT_SHA" --arg tree "$HOST_INPUT_TREE" \
+            --arg original "$ORIGINAL_SOURCE_SHA" --arg originalTree "$ORIGINAL_SOURCE_TREE" \
+            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg sourceSha256 "$(sha256sum "$tokenSource" | cut -d ' ' -f 1)" \
+            --arg sourceGitBlob "$(git -C consumer rev-parse HEAD:pnpm-lock.yaml)" \
+            --arg sha256 "$(sha256sum "$tokenCandidate" | cut -d ' ' -f 1)" \
+            --arg gitBlob "$(git hash-object --no-filters "$tokenCandidate")" \
+            --argjson bytes "$(wc -c < "$tokenCandidate")" \
+            --arg node26Sha256 "$(sha256sum "$tokenNode26" | cut -d ' ' -f 1)" \
+            --slurpfile node24 "$TOKEN_HOST_ROOT/evidence/physical-node24.json" \
+            '{schemaVersion:1,outcome:"ordinary-host-source-lock-preparation",repository:"agent-teams-ai/agent-teams-token",workflowHead:$driver,runId:$run,runAttempt:$attempt,sourceRevision:$input,sourceTree:$tree,originalRevision:$original,originalTree:$originalTree,hostDeclarationPaths:["architecture/foundation/dependency-declarations.yaml","package.json","pnpm-workspace.yaml"],onlyGeneratedTrackedPath:"pnpm-lock.yaml",foreignDependencyPins:{"stack-toolchain":"0.4.0",eslint:"10.3.0"},sourceLock:{sha256:$sourceSha256,gitBlob:$sourceGitBlob},candidateLock:{sha256:$sha256,gitBlob:$gitBlob,bytes:$bytes,gitMode:"100644"},packageManager:"pnpm@11.24.0",node26:{version:"v26.11.1",sha256:$node26Sha256},node24:$node24[0],sourceFrozenStrictInstalls:["v26.11.1","v24.21.0"],compilerMetadataVersion:"7.0.2",compilerExecuted:false,sourceFoundationOrDocsCliExecuted:false,allOtherTrackedGitBytesAndModesRetained:true,headTreeAndIndexRetained:true,managedLifecycleExecuted:false,managedClosureQualified:false,finalNativeGraphQualified:false,productRollbackQualified:false,requiresIndependentLockReview:true}' \
+            > "$TOKEN_HOST_ROOT/portable/candidate-manifest.json"
+          cp -a "$TOKEN_HOST_ROOT/portable/." "$TOKEN_HOST_ROOT/evidence/"
+          tokenIndex=0
+          for tokenPath in pnpm-lock.yaml candidate-manifest.json; do
+            tokenFile="$TOKEN_HOST_ROOT/portable/$tokenPath"
+            tokenBytes="$(wc -c < "$tokenFile")"
+            test "$tokenBytes" -gt 0
+            test "$tokenBytes" -le 1048576
+            tokenChunks="$(((tokenBytes + 2999) / 3000))"
+            tokenHeader="$(jq -cn --argjson index "$tokenIndex" --arg path "$tokenPath" --argjson bytes "$tokenBytes" --arg sha256 "sha256:$(sha256sum "$tokenFile" | cut -d ' ' -f 1)" --arg gitBlob "$(git hash-object --no-filters "$tokenFile")" --argjson chunks "$tokenChunks" '{index:$index,path:$path,bytes:$bytes,sha256:$sha256,gitBlob:$gitBlob,chunks:$chunks}')"
+            printf 'HOST_LOCK_PUBLIC_FILE_BEGIN %s\n' "$tokenHeader"
+            tokenChunk=0
+            while IFS= read -r tokenLine; do
+              printf 'HOST_LOCK_PUBLIC_CHUNK %s %s %s\n' "$tokenIndex" "$tokenChunk" "$tokenLine"
+              tokenChunk=$((tokenChunk + 1))
+            done < <(base64 -w 4000 "$tokenFile")
+            test "$tokenChunk" -eq "$tokenChunks"
+            printf 'HOST_LOCK_PUBLIC_FILE_END %s\n' "$tokenIndex"
+            tokenIndex=$((tokenIndex + 1))
+          done
+          test "$tokenIndex" -eq 2
+          cmp consumer/pnpm-lock.yaml "$tokenCandidate"
+          cmp consumer24/pnpm-lock.yaml "$tokenCandidate"
+          printf 'TOKEN_STACK_HOST_LOCK_PREPARATION_COMPLETE input=%s final-managed-native-qualification=false\n' "$HOST_INPUT_SHA"
+      - name: Preserve the generated bytes and every completed observation
+        if: ${{ always() && env.TOKEN_HOST_ROOT != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: token-stack-host-lock-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.TOKEN_HOST_ROOT }}/evidence/
+          if-no-files-found: error
+          retention-days: 14
+
