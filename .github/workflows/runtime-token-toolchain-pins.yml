@@ -93,6 +93,27 @@ jobs:
           pnpm = acquire(pnpm_url, downloads / "pnpm-11.20.0.tgz", 64 * 1024 * 1024)
           assert "sha512-" + base64.b64encode(hashlib.sha512(pnpm).digest()).decode("ascii") == pnpm_sri
           assert hashlib.sha1(pnpm).hexdigest() == metadata["dist"]["shasum"]
+          layout = {}
+          with tarfile.open(downloads / "pnpm-11.20.0.tgz", "r:gz") as archive:
+              members = archive.getmembers()
+              def member_bytes(name, required):
+                  matches = [member for member in members if member.name == "package/" + name]
+                  if not matches:
+                      assert not required
+                      return None
+                  assert len(matches) == 1 and matches[0].isfile() and matches[0].size <= 64 * 1024 * 1024
+                  stream = archive.extractfile(matches[0]); assert stream is not None
+                  data = stream.read(matches[0].size + 1); assert len(data) == matches[0].size
+                  return data
+              package = json.loads(member_bytes("package.json", True))
+              assert package["name"] == "pnpm" and package["version"] == "11.20.0"
+              assert package["bin"] == metadata["bin"]
+              assert package["bin"]["pnpm"] == "bin/pnpm.mjs"
+              for name in ["bin/pnpm.cjs", "bin/pnpm.mjs", "dist/pnpm.mjs"]:
+                  data = member_bytes(name, name != "bin/pnpm.cjs")
+                  layout[name] = {"present": data is not None, "regularFile": data is not None,
+                      "bytes": None if data is None else len(data),
+                      "sha256": None if data is None else hashlib.sha256(data).hexdigest()}
           report = {
               "schemaVersion": 1, "scope": "actual-official-archive-and-member-hashes-only",
               "repository": os.environ["GITHUB_REPOSITORY"], "repositoryId": os.environ["GITHUB_REPOSITORY_ID"],
@@ -102,7 +123,8 @@ jobs:
               "nodeArchives": archives, "linuxNodeBinary": linux_binary,
               "pnpm": {"version": "11.20.0", "url": pnpm_url, "bytes": len(pnpm),
                   "integrity": pnpm_sri, "sha256": hashlib.sha256(pnpm).hexdigest(),
-                  "metadataUrl": pnpm_metadata_url, "metadataSha256": hashlib.sha256(metadata_bytes).hexdigest()},
+                  "metadataUrl": pnpm_metadata_url, "metadataSha256": hashlib.sha256(metadata_bytes).hexdigest(),
+                  "bin": package["bin"], "layout": layout},
               "downloadedSoftwareExecuted": False, "consumerFilesChanged": False,
           }
           with (evidence / "verified-toolchain-pins.json").open("x") as output:
