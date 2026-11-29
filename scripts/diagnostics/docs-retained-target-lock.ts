@@ -18,7 +18,8 @@ type Document = {
   errors: unknown[]; comment?: string; commentBefore?: string;
   toJS(options: { maxAliasCount: number }): unknown;
   deleteIn(path: string[]): boolean; setIn(path: string[], value: unknown): void;
-  toString(options: { lineWidth: number }): string;
+  getIn(path: string[], keepScalar: boolean): unknown;
+  toString(options: { lineWidth: number; flowCollectionPadding: boolean }): string;
 };
 type Binding = {
   repository: string; source: { revision: string }; cohort: string;
@@ -183,15 +184,18 @@ function qualifiedLock(request: Request): Row {
   assert.equal(closure["packageCount"], 88);
   return lock;
 }
-async function yamlParser(controller: string): Promise<(bytes: Buffer) => { document: Document; value: Row }> {
+async function yamlParser(controller: string): Promise<(bytes: Buffer) => {
+  document: Document; value: Row; isMap: (value: unknown) => boolean;
+}> {
   const require = createRequire(join(controller, "package.json"));
   const manifestPath = require.resolve("yaml/package.json");
   const manifest = row(JSON.parse(await readFile(manifestPath, "utf8")));
   assert.equal(manifest["name"], "yaml"); assert.equal(manifest["version"], "2.9.0");
   const api = row(require("yaml") as unknown);
-  for (const method of ["parseDocument", "isNode", "visit"]) assert.equal(typeof api[method], "function");
+  for (const method of ["parseDocument", "isNode", "isMap", "visit"]) assert.equal(typeof api[method], "function");
   const parseDocument = api["parseDocument"] as (source: string, options: { uniqueKeys: boolean }) => Document;
   const isNode = api["isNode"] as (value: unknown) => boolean;
+  const isMap = api["isMap"] as (value: unknown) => boolean;
   const visit = api["visit"] as (document: Document, visitor: (key: unknown, node: unknown) => void) => void;
   return (bytes) => {
     assert.ok(bytes.length > 0 && bytes.length <= 2 * 1024 * 1024);
@@ -208,7 +212,7 @@ async function yamlParser(controller: string): Promise<(bytes: Buffer) => { docu
     visit(document, (_key, node) => { if (isNode(node)) collect(node); });
     // Both reviewed exact source specimens have no comments; no relocation is permitted.
     assert.deepEqual(comments, [], "This finite construction does not support commented source locks.");
-    return { document, value: row(document.toJS({ maxAliasCount: 0 })) };
+    return { document, value: row(document.toJS({ maxAliasCount: 0 })), isMap };
   };
 }
 function collisionInventory(source: Row, target: Row, ownership: Scope): Row[] {
@@ -277,7 +281,15 @@ export async function buildSelectedTargetLock(request: Request): Promise<Selecte
   }
   const roots = row(row(row(target["importers"])["."])["devDependencies"]);
   for (const name of names) source.document.setIn(["importers", ".", "devDependencies", name], roots[name]);
-  const bytes = Buffer.from(source.document.toString({ lineWidth: 1000 }));
+  for (const [key, value] of Object.entries(row(row(source.document.toJS({ maxAliasCount: 0 }))["packages"]))) {
+    const resolution = row(row(value)["resolution"]);
+    assert.deepEqual(Object.keys(resolution), ["integrity"]);
+    assert.match(string(resolution["integrity"]), /^sha512-[A-Za-z0-9+/]{86}==$/u);
+    const node = source.document.getIn(["packages", key, "resolution"], true);
+    assert.ok(source.isMap(node));
+    row(node)["flow"] = true;
+  }
+  const bytes = Buffer.from(source.document.toString({ lineWidth: 1000, flowCollectionPadding: false }));
   const candidate = parse(bytes).value;
   const beforeForeign = canonical(foreignProjection(source.value, ownership));
   const afterForeign = canonical(foreignProjection(candidate, scope(candidate)));
