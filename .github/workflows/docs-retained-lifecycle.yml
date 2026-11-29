@@ -63,7 +63,7 @@ jobs:
           cp driver/scripts/diagnostics/docs-retained-lifecycle.binding.json "$lifecycleRoot/tooling-evidence/"
           printf 'LIFECYCLE_ROOT=%s\n' "$lifecycleRoot" >> "$GITHUB_ENV"
           printf 'COREPACK_HOME=%s\n' "$lifecycleRoot/corepack" >> "$GITHUB_ENV"
-          printf 'npm_config_store_dir=%s\n' "$lifecycleRoot/pnpm-store" >> "$GITHUB_ENV"
+          printf 'pnpm_config_store_dir=%s\n' "$lifecycleRoot/pnpm-store" >> "$GITHUB_ENV"
       - name: Setup the exact retained controller runtime
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

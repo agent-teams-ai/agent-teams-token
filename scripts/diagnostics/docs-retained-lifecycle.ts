@@ -558,7 +558,7 @@ async function prerequisites(context: Context): Promise<{ original: Snapshot; ma
   assert.equal((await context.run("node24-version", context.node24, ["--version"], context.root)).stdout.trim(), "v24.22.3");
   assert.equal((await context.run("node26-version", context.node26, ["--version"], context.root)).stdout.trim(), "v26.12.1");
   assert.equal((await context.run("corepack-version", context.node24, [context.corepack, "--version"], context.root)).stdout.trim(), "0.36.0");
-  const store = await realpath(text(process.env["npm_config_store_dir"]));
+  const store = await realpath(text(process.env["pnpm_config_store_dir"]));
   assert.ok(store.startsWith(context.root + sep));
   assert.equal(await realpath(text(process.env["COREPACK_HOME"])), join(context.root, "corepack"));
   for (const version of [context.binding.source.pnpm, "11.20.0"]) {
@@ -593,7 +593,7 @@ async function main(): Promise<void> {
       binding, github: Object.fromEntries(["GITHUB_REPOSITORY", "GITHUB_REPOSITORY_ID", "GITHUB_RUN_ID",
         "GITHUB_RUN_ATTEMPT", "GITHUB_SHA", "GITHUB_EVENT_NAME", "GITHUB_REF"].map((key) => [key, process.env[key]])),
       node24: context.node24, node26: context.node26, corepack: context.corepack,
-      controllerCache: process.env["COREPACK_HOME"], pnpmStore: process.env["npm_config_store_dir"],
+      controllerCache: process.env["COREPACK_HOME"], pnpmStore: process.env["pnpm_config_store_dir"],
     });
     const { original, manifest } = await prerequisites(context);
     await prepareController(context);
