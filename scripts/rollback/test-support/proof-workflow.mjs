@@ -10,20 +10,20 @@ import {
 export const workflowPolicyTitle = "package-manager policy disables implicit downloads and the final check has no silent omissions";
 
 const node26TestCount = 6;
-const node26PnpmVersion = "11.24.0\n";
+const node26PnpmVersion = "11.20.0\n";
 
 function fixturePnpmPackage() {
   const candidates = [
-    join(repositoryRoot, ".tools/pnpm-11.24.0"),
+    join(repositoryRoot, ".tools/pnpm-11.20.0"),
     join(repositoryRoot, ".local/node-tools/pnpm/node_modules/pnpm"),
   ];
   const packageRoot = candidates.find((path) => existsSync(join(path, "dist/pnpm.mjs")));
-  assert.ok(packageRoot, "pinned pnpm 11.24.0 package is available for rollback policy fixture");
+  assert.ok(packageRoot, "pinned pnpm 11.20.0 package is available for rollback policy fixture");
   return packageRoot;
 }
 
 export function checkNode26Policies(checkout, { failures = 0, failingTitle } = {}) {
-  const cli = join(checkout, ".tools/pnpm-11.24.0/dist/pnpm.mjs");
+  const cli = join(checkout, ".tools/pnpm-11.20.0/dist/pnpm.mjs");
   const env = { ...process.env, npm_execpath: cli };
   delete env.NODE_TEST_CONTEXT;
   const version = spawnSync(process.execPath, [cli, "--version"], {
@@ -94,7 +94,7 @@ export function workflowPolicyFixture(context, manifest) {
     recursive: true, dereference: true,
   });
   const repositoryMutationPhysical = join(
-    checkout, "node_modules/.pnpm/@agent-teams+repository-mutation@0.2.2/node_modules/@agent-teams/repository-mutation",
+    checkout, "node_modules/.pnpm/@agent-teams+repository-mutation@0.5.2/node_modules/@agent-teams/repository-mutation",
   );
   mkdirSync(dirname(repositoryMutationPhysical), { recursive: true });
   cpSync(realpathSync(join(repositoryRoot, "node_modules/@agent-teams/repository-mutation")), repositoryMutationPhysical, {
@@ -102,9 +102,9 @@ export function workflowPolicyFixture(context, manifest) {
   });
   const repositoryMutationLink = join(checkout, "node_modules/@agent-teams/repository-mutation");
   mkdirSync(dirname(repositoryMutationLink), { recursive: true });
-  symlinkSync("../.pnpm/@agent-teams+repository-mutation@0.2.2/node_modules/@agent-teams/repository-mutation", repositoryMutationLink);
+  symlinkSync("../.pnpm/@agent-teams+repository-mutation@0.5.2/node_modules/@agent-teams/repository-mutation", repositoryMutationLink);
   assert.ok(readFileSync(join(checkout, "pnpm-workspace.yaml"), "utf8").startsWith("packages:\n"));
-  const fixturePackage = join(checkout, ".tools/pnpm-11.24.0");
+  const fixturePackage = join(checkout, ".tools/pnpm-11.20.0");
   mkdirSync(dirname(fixturePackage), { recursive: true });
   cpSync(fixturePnpmPackage(), fixturePackage, { recursive: true, dereference: true });
   mkdirSync(quarantineRoot, { mode: 0o700 });

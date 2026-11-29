@@ -22,10 +22,11 @@ Hard rules:
 - do not implement the CCIP pool adapter or monitor before the protocol-line ADR;
 - do not market expected profit, guaranteed returns, or investment upside.
 
-Active development default: Node `26.11.1`, authorized by the owner on
-2026-10-11. Keep the explicit Node `24.21.0` compatibility CI lanes and
-historical receipts. Existing dated Node 24/26.10.0 evidence does not qualify
-this migration. Do not relax engine-strict or change dependency pins.
+Active development default: Node `26.12.1` for the managed Docs generation 3
+cohort. The owner-authorized Node `26.11.1` cutover on 2026-10-11 remains
+historical evidence. Keep the explicit Node `24.21.0` compatibility CI lanes
+and historical receipts. Existing dated Node 24/26.10.0 evidence does not
+qualify this migration. Do not relax engine-strict or change dependency pins.
 
 Start with:
 

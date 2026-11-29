@@ -29,7 +29,7 @@ export function packageManagerTool(path) {
   return {
     scope: "genesis-core-package-manager",
     installationAuthority: "pinned-archive-complete-tree-v1",
-    version: "11.24.0",
+    version: "11.20.0",
     source: "https://fixtures.invalid/pnpm-test.tgz",
     sha256: digest(path),
     archive: "tar.gz",

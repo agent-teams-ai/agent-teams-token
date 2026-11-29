@@ -27,9 +27,9 @@ test("committed lock schema covers Core, Solana fixture and future tools separat
   assert.deepEqual(lock.platforms, ["darwin-arm64", "linux-x64"]);
   assert.deepEqual(lock.coreTools, ["node", "foundry", "solc"]);
   assert.deepEqual(lock.fixtureTools, ["agave"]);
-  assert.equal(lock.tools.pnpm.version, "11.24.0");
-  assert.equal(lock.tools.pnpm.source, "https://registry.npmjs.org/pnpm/-/pnpm-11.24.0.tgz");
-  assert.equal(lock.tools.pnpm.sha256, "d1eab2433172661cc36a18ec85fce93f771db1962717329cc01ec9c2824ca24f");
+  assert.equal(lock.tools.pnpm.version, "11.20.0");
+  assert.equal(lock.tools.pnpm.source, "https://registry.npmjs.org/pnpm/-/pnpm-11.20.0.tgz");
+  assert.equal(lock.tools.pnpm.sha256, "34e198cb1e43237517ecedfd31f9ae26a6c0a3e5366ce58a2d05f4b21fb5f19a");
   assert.equal(lock.tools.solc.platforms["darwin-arm64"].requires, "Rosetta 2 because upstream publishes macosx-amd64");
   assert.equal(lock.tools.solc.platforms["darwin-arm64"].sha256, "d4abcf0b3e24b7948ddfd64c374d26c3214648717777790ecb936979054a129d");
   assert.equal(lock.tools.foundry.platforms["linux-x64"].sha256, "8c8560de380d58d1ee145934427887b107182367600a3c33aa71f16f2ce7ac57");
