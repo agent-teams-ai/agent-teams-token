@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readlink, realpath, writeFile } from "node:fs/promises";
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,11 @@ const sources: Readonly<Record<string, Source>> = {
 };
 const sourceCohort = "docs-2026-10-03-stable31";
 const profilePath = "architecture/foundation/docs-consumer-integration.json";
+const managedPaths = new Set([
+  ".node-version", "AGENTS.md", profilePath, "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+  ".agents/skills/docs-authoring/SKILL.md", ".github/workflows/docs-protocol.yml",
+  "architecture/foundation/docs-protocol-managed-state.json",
+]);
 const newFiles = [
   ".github/workflows/docs-retained-lifecycle.yml",
   "scripts/diagnostics/docs-retained-lifecycle.binding.json",
@@ -266,7 +271,9 @@ function operations(value: unknown): Operation[] {
     assert.equal(precondition["state"], "known-file");
     const preimages = array(precondition["acceptedPreimages"]);
     assert.equal(preimages.length, 1);
-    return { path: text(row["path"]), before: image(preimages[0]), after: image(row["postimage"]) };
+    const path = text(row["path"]);
+    assert.ok(managedPaths.has(path), "Plan operation exceeds the exact published managed scope: " + path);
+    return { path, before: image(preimages[0]), after: image(row["postimage"]) };
   });
   assert.equal(new Set(values.map((row) => row.path)).size, values.length);
   return values;
@@ -402,6 +409,58 @@ async function targetEvidence(context: Context, label: string, original: Snapsho
   await writeFile(join(context.evidence, "inputs", label + ".patch"), diff.stdout, { flag: "wx" });
   return observed;
 }
+async function exportPortablePostimages(context: Context, selected: Selection): Promise<string> {
+  await assertImages(context, selected, false);
+  const files: { path: string; bytes: Buffer; mode: string; preimageDigest: string }[] = [];
+  for (const operation of selected.operations) {
+    assert.ok(managedPaths.has(operation.path));
+    const bytes = await readFile(contained(context.consumer, operation.path));
+    assert.deepEqual(bytes, Buffer.from(operation.after.contentBase64, "base64"));
+    assert.equal(sha256(bytes), operation.after.digest);
+    assert.equal((await lstat(contained(context.consumer, operation.path))).mode & 0o777, operation.after.mode);
+    assert.ok(bytes.length > 0 && bytes.length <= 2 * 1024 * 1024);
+    files.push({ path: operation.path, bytes, mode: operation.after.mode === 0o755 ? "100755" : "100644",
+      preimageDigest: operation.before.digest });
+  }
+  assert.ok(files.reduce((total, file) => total + file.bytes.length, 0) <= 4 * 1024 * 1024);
+  const manifest = {
+    schemaVersion: 1, kind: "portable-generated-tracked-delta", generatedAt: new Date().toISOString(),
+    repository: context.binding.repository, sourceRevision: context.binding.source.revision,
+    sourceTree: context.binding.source.tree, cohortId: context.binding.cohort,
+    cohortRecordDigest: context.binding.recordDigest, qualificationEventDigest: context.binding.eventDigest,
+    authorityRevision: context.binding.authority, physicalEvidenceIsResumeAuthority: false,
+    finalNativeGraphQualified: false,
+    files: files.map(({ path, bytes, mode, preimageDigest }) => ({
+      path, mode, bytes: bytes.length, sha256: sha256(bytes), preimageDigest,
+      gitBlob: createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex"),
+    })),
+  };
+  const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + "\n");
+  const output = join(context.evidence, "portable-postimages");
+  await mkdir(output);
+  for (const file of files) {
+    const destination = contained(output, file.path);
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, file.bytes, { flag: "wx", mode: file.mode === "100755" ? 0o755 : 0o644 });
+  }
+  await writeFile(join(output, "portable-postimage-manifest.json"), manifestBytes, { flag: "wx" });
+  await assertImages(context, selected, false);
+  const payloads = [...files.map(({ path, bytes }) => ({ path, bytes })),
+    { path: "portable-postimage-manifest.json", bytes: manifestBytes }];
+  console.log("MANAGED_POSTIMAGE_TRANSFER_BEGIN_V1 files=" + payloads.length + " manifest=" + sha256(manifestBytes));
+  for (const [index, file] of payloads.entries()) {
+    const encoded = file.bytes.toString("base64"), count = Math.ceil(encoded.length / 4096);
+    console.log("MANAGED_POSTIMAGE_FILE_BEGIN_V1 " + index + " " + Buffer.from(file.path).toString("base64")
+      + " " + file.bytes.length + " " + sha256(file.bytes) + " " + count);
+    for (let part = 0; part < count; part++) {
+      console.log("MANAGED_POSTIMAGE_FILE_CHUNK_V1 " + index + " " + part + " "
+        + encoded.slice(part * 4096, (part + 1) * 4096));
+    }
+    console.log("MANAGED_POSTIMAGE_FILE_END_V1 " + index + " " + sha256(file.bytes));
+  }
+  console.log("MANAGED_POSTIMAGE_TRANSFER_END_V1 files=" + payloads.length + " manifest=" + sha256(manifestBytes));
+  return sha256(manifestBytes);
+}
 async function lifecycle(context: Context, original: Snapshot, manifest: Row): Promise<void> {
   const first = await prepare(context, "first-prepare");
   assert.deepEqual(await snapshot(context, "after-prepare"), original);
@@ -455,13 +514,18 @@ async function lifecycle(context: Context, original: Snapshot, manifest: Row): P
   assert.deepEqual(await readFile(first.path), first.bytes);
   assert.deepEqual(await readFile(first.proof), completion);
   assert.deepEqual(await readFile(first.proof + ".receipt"), companion);
+  const portablePostimageManifestDigest = await exportPortablePostimages(context, second);
+  assert.deepEqual(await snapshot(context, "exported-target"), final);
   await saveJson(join(context.evidence, "success.json"), {
     outcome: "passed", repository: context.binding.repository, source: context.binding.source,
     target: context.binding.cohort, authorityRevision: context.binding.authority, root: context.rootIdentity,
     firstPreparationDigest: first.digest, secondPreparationDigest: second.digest,
     controller: first.value["controller"], kernel: first.value["kernel"],
     prePublicationWrongDigestRefusal: true, freshProcessReplay: "already-satisfied",
-    originalRestoration: "exact", completedSelectionReuse: "refused", freshReapply: "exact-target",
+    originalRestoration: "exact-tracked-source-images-and-index", completedSelectionReuse: "refused",
+    freshReapply: "exact-tracked-target-images-and-index", portablePostimageManifestDigest,
+    inventoryScope: "tracked and non-ignored untracked paths, Git HEAD/tree/index, unchanged physical root",
+    ignoredInstallationState: "owner verified installation; not compared byte for byte to the initial checkout",
     interruptedJournalCompensation: "not-executed", finalNativeProductGates: "separate-required",
     artifactResumeAuthority: false,
   });
