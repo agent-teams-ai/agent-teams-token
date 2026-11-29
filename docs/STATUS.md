@@ -26,8 +26,8 @@ changed files to original `8ca6627167bfbc2ffa6be93be1e58b48be94536f` bytes
 and modes, completed a strict frozen source pnpm `11.24.0` install on physical
 Node `24.22.3`, and reapplied the exact clean Host while retaining its HEAD,
 tree, index and physical root. This evidence claims neither byte restoration
-of ignored installation state nor interrupted-journal compensation; no old
-source compiler or managed CLI was executed.
+of ignored installation state nor interrupted-journal compensation.
+Neither the old source compiler nor its old managed CLI was executed.
 
 The seven actual tracked postimages preserve the qualified managed closure
 and unchanged foreign projection. Their portable manifest SHA256 is
