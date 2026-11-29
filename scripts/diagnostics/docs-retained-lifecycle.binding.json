@@ -8,13 +8,22 @@
     "pnpm": "11.24.0"
   },
   "sourceCohort": "docs-2026-10-03-stable31",
-  "target": null,
-  "authority": null,
+  "target": {
+    "cohortId": "docs-2026-11-29-runtime-token-v3",
+    "recordDigest": "sha256:624908f348b5a8f543e748e9368407a2ef4958a5b74daf78b8a8b6b6899b9d9f",
+    "qualificationEventDigest": "sha256:0953ffa4645af716eb8a5cecc0309c8115c73eb9518701ae4f9e3c1e94228059",
+    "runtimeClosureDigest": "sha256:9f6614c8e0402b400053af5cb46c422ff237962994b6bcadc58021367d2a806a"
+  },
+  "authority": {
+    "revision": "14a30449f4dc9736fd680b62aa3ea86567cc10e5",
+    "registryBlob": "66601bb84c13ceedac731123ded4acd17e665924",
+    "registryDigest": "sha256:2e8a0f9ff2170f60bb5278704510c4cd3b91aa1eb50d94b8467e107ea7f04e22"
+  },
   "controller": {
     "version": "0.9.0",
     "kernelVersion": "0.5.2",
     "releaseRevision": "9285758e4bfb0bec9e67d8577162a34c158ef3ca",
-    "integrity": null,
-    "kernelIntegrity": null
+    "integrity": "sha512-H13b1TqJhzPGysaRmkGxqw0VdajjYdJW+LLTVDi+1s8vmo2RmMiZkedOWkF4EGb8Ft+PVHPSnAlD7xFfVAtZ4Q==",
+    "kernelIntegrity": "sha512-eK/HsE/1qt+TXzrrbggXykZJXloFZfZD0ZlwdGbm2Jc9O6lAlhu7+w9BdSeryX/vCyMYWeRLv38S/7V717RPMg=="
   }
 }
