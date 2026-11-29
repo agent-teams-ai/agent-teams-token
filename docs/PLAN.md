@@ -51,6 +51,43 @@ The [current checkpoint](STATUS.md#managed-docs-and-native-tooling-integration-2
 records the exact source and evidence boundaries. Existing dated receipts,
 accepted ADRs and public-network restrictions remain in force.
 
+### Confirmed native and changed-command refusals
+
+The first complete gates on candidate
+`41af42ce281cab367c11fd4671ad7a5f36aea72b` preserve two concrete failures.
+[Compatibility 46237718005/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237718005/attempts/1)
+passed both normal frozen strict installs, then both focused lanes failed the
+owned offline policy-metadata test. Pnpm 11.20 made a registry request during
+an explicit `--offline` install instead of refusing unavailable local metadata.
+The [published pnpm 11.20 resolver](https://github.com/pnpm/pnpm/blob/ebc48abdc5510fa9bf9c0d3bc3be93ae2580d13c/pnpm11/resolving/npm-resolver/src/fetchFullMetadataCached.ts)
+lacks the offline propagation recorded by the
+[pnpm 11.24 fix](https://github.com/pnpm/pnpm/blob/cef4816dfbc9aa7ffbe67fa727c1eb9be5d5e1e7/.changeset/offline-lockfile-verification-cache.md).
+The existing no-network, cached-success and rejecting assertions remain
+required. A qualified producer/runtime successor is needed; do not hand-edit
+the managed profile or use a different unqualified operational manager.
+
+[Native CI 46237611499/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237611499/attempts/1)
+passed Solidity, Slither and local Solana. Both rollback environment preflights
+passed, but `check:linux` stopped at the same offline test before the full
+rollback proof. The dependent local EVM and deployment-plan jobs were skipped.
+Those skipped gates are not acceptance evidence.
+
+[Changed-command 46237469724/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237469724/attempts/1)
+passed Core authentication, workspace installation and source-custody checks,
+then Foundation refused its pnpm entrypoint before running the routed script.
+The [published Foundation CLI](https://github.com/agent-teams-ai/engineering-foundation/blob/9285758e4bfb0bec9e67d8577162a34c158ef3ca/packages/engineering-foundation/src/features/command-host/composition/node-command-host.ts)
+already owns the explicit `AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT` port. The bounded consumer correction
+derives it only from the already authenticated `.tools/bin/pnpm` wrapper;
+nested commands therefore re-enter Core authentication. Ambient entrypoint
+values and unrelated environment keys remain excluded.
+
+This small correction stays in the existing `scripts/toolchain.mjs` and
+`scripts/toolchain-execution.mjs` owners and their two environment tests.
+Migrating their complete legacy execution/supervisor boundary would expand
+the change substantially. These files remain outside strict TypeScript coverage;
+the focused behavioral tests and actual changed-command execution are still
+required. No compiler, custody, cleanup or runtime-version rule is relaxed.
+
 ## Owner Node default migration, 2026-10-11
 
 The owner selects Node `26.11.1` as the active development/bootstrap/CI default.

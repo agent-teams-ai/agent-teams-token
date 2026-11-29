@@ -94,6 +94,30 @@ compiler settings and lint budgets. Current acceptance still requires
 product rollback proof. Historical successful runs do
 not qualify the changed graph.
 
+### First final-native gate observations
+
+Exact candidate `41af42ce281cab367c11fd4671ad7a5f36aea72b` has actual
+[compatibility evidence](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237718005/attempts/1):
+both physical Node 24.21.0/26.12.1 normal frozen strict installs succeeded.
+Each focused lane reached the toolchain suite with 394 passing tests, one
+failure and four existing skips. The sole failure is the owned offline
+metadata-cache test: pnpm 11.20 attempted a registry GET under `--offline`.
+This is an upstream offline-policy defect, not an accepted change to the test
+or to the repository no-network guarantee.
+
+[Native CI 46237611499/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237611499/attempts/1)
+passed Solidity, Slither and local Solana. Both rollback environment preflights
+succeeded. `check:linux` then stopped inside root checks at the same failure;
+`rollback:prove` did not run, and local EVM/deployment-plan jobs were skipped.
+
+[Changed-command 46237469724/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46237469724/attempts/1)
+separately failed with the Foundation shell-free pnpm-entrypoint error on
+Ubuntu. Core authentication, strict workspace installation and final clean
+source checks passed. The bounded explicit authenticated-wrapper correction
+is source preparation; no successful execution of that correction is claimed.
+The exact source lock and its complete 275-coordinate audit remain unchanged.
+Fresh execution and recovery evidence must bind any changed Core owner code.
+
 ## Fresh public TEST CCIP qualification, 2026-10-07
 
 A new real Sepolia -> Solana Devnet -> Sepolia round trip, followed by a

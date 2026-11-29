@@ -907,6 +907,11 @@ export function executeOpenedNode({ node, script, args, stdio = "pipe", platform
           AGTMAI_FORGE_BINARY: authenticatedToolBinaries.forge,
           AGTMAI_SOLC_BINARY: authenticatedToolBinaries.solc,
         }),
+        // A nested public Foundation command must enter through the authenticated
+        // wrapper; the outer pnpm descriptor is not a child-process pathname.
+        ...(authenticatedToolBinaries?.pnpm === undefined ? {} : {
+          AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: authenticatedToolBinaries.pnpm,
+        }),
         ...(safeArtifactEnvironment === undefined ? {} : {
           AGTMAI_SAFE_ARTIFACT_DIRECTORY: safeArtifactEnvironment.directory,
           AGTMAI_SAFE_PINS_SHA256: safeArtifactEnvironment.pinsSha256,

@@ -399,6 +399,7 @@ export function runPnpm({ lock, platform, toolsRoot, args, safeArtifactEnvironme
         anvil: authenticatedBinaryPath("foundry", "anvil"),
         forge: authenticatedBinaryPath("foundry", "forge"),
         solc: authenticatedBinaryPath("solc", "solc"),
+        pnpm: join(wrapperDirectory, "pnpm"),
       },
       safeArtifactEnvironment: safeArtifacts,
     });

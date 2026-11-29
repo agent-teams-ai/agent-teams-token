@@ -40,12 +40,13 @@ test("Darwin authenticated mjs snapshot preserves pathname-sensitive pnpm output
 
 test("private invocation environment behaviorally ignores ambient pnpm config poisoning", assertPrivateInvocationRejectsAmbientConfig);
 
-test("generic opened Node execution does not inherit ambient Foundry paths", (context) => {
+test("generic opened Node execution does not inherit ambient tool entrypoints", (context) => {
   const root = mkdtempSync(join(tmpdir(), "agtmai-generic-node-env-"));
   context.after(() => rmSync(root, { recursive: true, force: true }));
   const script = join(root, "probe.mjs");
-  writeFileSync(script, "process.stdout.write([process.env.AGTMAI_ANVIL_BINARY, process.env.AGTMAI_FORGE_BINARY, process.env.AGTMAI_SOLC_BINARY].map((value) => value ?? 'unset').join(','));\n");
-  const keys = ["AGTMAI_ANVIL_BINARY", "AGTMAI_FORGE_BINARY", "AGTMAI_SOLC_BINARY"];
+  writeFileSync(script, "process.stdout.write([process.env.AGTMAI_ANVIL_BINARY, process.env.AGTMAI_FORGE_BINARY, process.env.AGTMAI_SOLC_BINARY, process.env.AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT, process.env.npm_execpath].map((value) => value ?? 'unset').join(','));\n");
+  const keys = ["AGTMAI_ANVIL_BINARY", "AGTMAI_FORGE_BINARY", "AGTMAI_SOLC_BINARY",
+    "AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT", "npm_execpath"];
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   try {
     for (const key of keys) {process.env[key] = "/attacker/unauthenticated";}
@@ -53,7 +54,7 @@ test("generic opened Node execution does not inherit ambient Foundry paths", (co
       node: { path: process.execPath, sha256: digest(process.execPath) },
       script: { path: script, sha256: digest(script) },
       args: [],
-    }), "unset,unset,unset");
+    }), "unset,unset,unset,unset,unset");
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) {delete process.env[key];}
