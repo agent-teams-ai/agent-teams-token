@@ -60,7 +60,7 @@ function inspectPnpm(fixture) {
 }
 
 function markerPayload(marker) {
-  return `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "executed\\n");\nprocess.stdout.write("11.24.0\\n");\n`;
+  return `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "executed\\n");\nprocess.stdout.write("11.20.0\\n");\n`;
 }
 
 export function registerToolchainAuthorityTests() {
@@ -144,7 +144,7 @@ test("injected files, executable-mode drift and package-resolution symlinks fail
   const fixture = installFixture(context);
   const destination = join(fixture.toolsRoot, fixture.lock.tools.pnpm.installDirectory);
   const injected = join(destination, "dist", "injected.mjs");
-  writeFileSync(injected, "process.stdout.write('11.24.0\\n');\n");
+  writeFileSync(injected, "process.stdout.write('11.20.0\\n');\n");
   forgeInventoryProvenance(destination);
   assert.equal(inspectPnpm(fixture).code, "entry-injected:dist/injected.mjs");
 

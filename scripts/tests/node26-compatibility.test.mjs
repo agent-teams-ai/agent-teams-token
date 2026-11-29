@@ -19,7 +19,7 @@ const docsCohortPackages = JSON.parse(readFileSync(join(repositoryRoot, "archite
 function pinnedPnpmCli() {
   const candidates = [
     process.env.npm_execpath,
-    join(repositoryRoot, ".tools/pnpm-11.24.0/dist/pnpm.mjs"),
+    join(repositoryRoot, ".tools/pnpm-11.20.0/dist/pnpm.mjs"),
     join(repositoryRoot, ".local/node-tools/pnpm/node_modules/pnpm/bin/pnpm.mjs"),
   ];
   const cli = candidates.find((candidate) => candidate && /pnpm\.(?:mjs|cjs)$/u.test(basename(candidate)) && existsSync(candidate));
@@ -54,16 +54,16 @@ test("Node 26 policy selects the owner default and retains Node 24 compatibility
   const toolchain = JSON.parse(readFileSync(join(repositoryRoot, "tooling/toolchain.lock.json"), "utf8"));
   assert.equal(node26Policy.schemaVersion, 1);
   assert.deepEqual(node26Policy.runtimePolicy, {
-    productionDefault: "26.11.1",
-    productionRange: ">=26.11.1 <27",
+    productionDefault: "26.12.1",
+    productionRange: ">=26.12.1 <27",
     compatibilityVersion: "24.21.0",
     compatibilityRange: ">=24.18.0 <25",
     skippedMajor: 25,
-    cutover: "Owner authorized Node 26.11.1 as the active default on 2026-10-11; Node 24 remains an explicit compatibility lane",
+    cutover: "Managed Docs generation 3 selects Node 26.12.1; the owner-authorized 2026-10-11 Node 26.11.1 cutover remains historical evidence; Node 24 remains an explicit compatibility lane",
   });
-  assert.equal(readFileSync(join(repositoryRoot, ".node-version"), "utf8"), "26.11.1\n");
-  assert.equal(toolchain.policy.node, ">=26.11.1 <27");
-  assert.equal(toolchain.tools.node.version, "26.11.1");
+  assert.equal(readFileSync(join(repositoryRoot, ".node-version"), "utf8"), "26.12.1\n");
+  assert.equal(toolchain.policy.node, ">=26.12.1 <27");
+  assert.equal(toolchain.tools.node.version, "26.12.1");
   assert.deepEqual(packageJson.engines, node26Policy.workspaceEngines);
 });
 
@@ -80,7 +80,7 @@ test("Node 26 workflow keeps strict install independent from focused behavior ch
   }
   assert.equal(node26Workflow.jobs["node26-strict-install"]["continue-on-error"], undefined);
   for (const job of Object.values(node26Workflow.jobs)) {
-    assert.deepEqual(job.strategy.matrix["node-version"], ["26.11.1", "24.21.0"]);
+    assert.deepEqual(job.strategy.matrix["node-version"], ["26.12.1", "24.21.0"]);
     assert.equal(job.strategy["fail-fast"], false);
   }
   assert.equal(node26Workflow.jobs["node26-focused-checks"]["continue-on-error"], undefined);
@@ -213,7 +213,7 @@ test("docs gate resolves transitive repository mutation v2 from the root physica
 
 test("pinned pnpm rejects invalid fresh peers and its lock graph after frozen install", () => {
   const packageJson = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8"));
-  assert.equal(packageJson.packageManager, "pnpm@11.24.0");
+  assert.equal(packageJson.packageManager, "pnpm@11.20.0");
   const cli = pinnedPnpmCli();
   const fixture = mkdtempSync(join(tmpdir(), "agtmai-node26-peers-"));
   try {
@@ -225,11 +225,11 @@ test("pinned pnpm rejects invalid fresh peers and its lock graph after frozen in
     writeFileSync(join(fixture, ".npmrc"), "engine-strict=true\nstrict-peer-dependencies=true\n");
     writeFileSync(join(fixture, "package.json"), JSON.stringify({
       name: "node26-peer-fixture", version: "1.0.0", private: true,
-      packageManager: "pnpm@11.24.0",
+      packageManager: "pnpm@11.20.0",
       dependencies: { consumer: "file:./consumer-1.0.0.tgz", provider: "file:./provider-1.0.0.tgz" },
     }));
     assert.deepEqual(runPinnedPnpm(cli, fixture, ["--version"], fixture), {
-      status: 0, output: "11.24.0\n",
+      status: 0, output: "11.20.0\n",
     });
     for (const [name, manifest] of [
       ["consumer", { name: "consumer", version: "1.0.0", peerDependencies: { provider: "^2.0.0" } }],
@@ -269,7 +269,7 @@ test("focused lanes bootstrap pinned cast before supply tests while retaining th
     "./dev bootstrap install --offline",
     "./dev bootstrap verify --offline",
     'test "$(node --version)" = "v${{ matrix.node-version }}"',
-    'test "$(.tools/bin/node --version)" = "v26.11.1"',
+    'test "$(.tools/bin/node --version)" = "v26.12.1"',
   ]);
   assert.ok(steps[checksIndex].run.split("\n").includes('test "$(node --version)" = "v${{ matrix.node-version }}"'));
   const rootScripts = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8")).scripts;

@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "runtimePolicy": {
-    "productionDefault": "26.11.1",
-    "productionRange": ">=26.11.1 <27",
+    "productionDefault": "26.12.1",
+    "productionRange": ">=26.12.1 <27",
     "compatibilityVersion": "24.21.0",
     "compatibilityRange": ">=24.18.0 <25",
     "skippedMajor": 25,
-    "cutover": "Owner authorized Node 26.11.1 as the active default on 2026-10-11; Node 24 remains an explicit compatibility lane"
+    "cutover": "Managed Docs generation 3 selects Node 26.12.1; the owner-authorized 2026-10-11 Node 26.11.1 cutover remains historical evidence; Node 24 remains an explicit compatibility lane"
   },
   "workspaceEngines": {
     "node": ">=24.18.0 <25 || >=26.10.0 <27",
-    "pnpm": ">=11.24.0 <12"
+    "pnpm": "11.20.0"
   },
   "strictInstall": {
     "command": "pnpm install --frozen-lockfile --config.engine-strict=true",

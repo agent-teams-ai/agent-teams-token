@@ -1,5 +1,39 @@
 # AGTMAI release status
 
+## Managed Docs and native tooling integration, 2026-11-29
+
+The generation 3 candidate selects Docs Protocol `0.7.0`, managed adapter
+`0.9.0` and Engineering Foundation `4.2.0`, with Node `26.12.1` and pnpm
+`11.20.0`. Node 24 remains admitted by the consumer engine range and explicit
+compatibility gates. These tooling changes do not change the earlier public
+TEST CCIP evidence or authorize a public-network action.
+
+The original
+[managed lifecycle run 46221655102/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46221655102/attempts/1)
+used workflow head `352fddcdab69efb11798a6a9f9d6079f55ac11c6` against consumer
+source `8ca6627167bfbc2ffa6be93be1e58b48be94536f` and completed public prepare,
+wrong-digest refusal without publication, fresh-process finalization, replay,
+managed restoration and fresh preparation/reapply. The exact seven generated
+tracked files were recovered from its bounded transfer. This is the managed
+lifecycle before the later Stack dependency; it is not final native-graph or
+Token product rollback qualification.
+
+The separate
+[111-coordinate lock audit](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46223117989/attempts/1)
+observed zero npm bulk advisories at `2026-11-29T04:04:05.550Z` for lock SHA256
+`f1087aeaa473ba3854acb6fb3f8ab378e041d4a216bff70e7d1b1cf3a5916fcb`.
+That observation remains specific to those bytes and does not cover the next
+lock containing Stack Toolchain.
+
+[Compatibility run 46224389894/1](https://github.com/agent-teams-ai/agent-teams-token/actions/runs/46224389894/attempts/1)
+at `96a3df861e7500c7a97c7f7b2a7ce54711cd7b4e` passed both strict installs;
+both focused lanes then failed because the old Foundation preset files are
+absent in 4.2. The source correction selects the published `stack-toolchain@0.4.0`
+preset owner and keeps the existing settings and budgets. Its complete final
+lock, new whole-lock audit, rollback hash maintenance, `check:changed`, full
+Node 24/26/native gates and `check:linux` rollback proof remain pending.
+No historical green run is promoted to cover this changed graph.
+
 ## Fresh public TEST CCIP qualification, 2026-10-07
 
 A new real Sepolia -> Solana Devnet -> Sepolia round trip, followed by a

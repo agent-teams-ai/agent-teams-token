@@ -357,7 +357,7 @@ test("coherent forged payload and mutable provenance cannot self-attest Foundry,
     {
       directory: "pnpm-test",
       path: "bin/pnpm.cjs",
-      contents: "process.stdout.write('11.24.0\\n'); // forged package manager\n",
+      contents: "process.stdout.write('11.20.0\\n'); // forged package manager\n",
       tool: "pnpm",
     },
   ];

@@ -17,7 +17,7 @@ import { assertOwnedDirectoryChain, canonicalizeTrustedPath } from "./toolchain-
 export function pnpmWrapper() {
   return "#!/bin/bash\n"
     + "set -euo pipefail\n"
-    + "if [[ \"$#\" -eq 1 && \"$1\" == --version ]]; then printf '11.24.0\\n'; exit 0; fi\n"
+    + "if [[ \"$#\" -eq 1 && \"$1\" == --version ]]; then printf '11.20.0\\n'; exit 0; fi\n"
     + "token_pnpm_script=${BASH_SOURCE[0]}\n"
     + "[[ \"$token_pnpm_script\" == */* ]] || token_pnpm_script=\"./$token_pnpm_script\"\n"
     + "token_pnpm_tools_root=$(CDPATH= cd -P -- \"${token_pnpm_script%/*}/..\" && pwd -P)\n"

@@ -65,7 +65,7 @@ function projectFixture(root) {
   const project = join(root, "project");
   fs.mkdirSync(project);
   fs.writeFileSync(join(project, "package.json"), JSON.stringify({ name: "metadata-consumer", private: true,
-    packageManager: "pnpm@11.24.0", dependencies: { [packageName]: "1.0.0" } }));
+    packageManager: "pnpm@11.20.0", dependencies: { [packageName]: "1.0.0" } }));
   fs.writeFileSync(join(project, "pnpm-workspace.yaml"), "autoInstallPeers: false\nminimumReleaseAge: 1440\ntrustPolicy: no-downgrade\n");
   fs.writeFileSync(join(project, "pnpm-lock.yaml"), `lockfileVersion: '9.0'
 settings:
@@ -110,7 +110,7 @@ function registerPnpmScriptArgumentTests() {
       "",
     ].join("\n"), { mode: 0o700 });
     fs.writeFileSync(join(project, "package.json"), JSON.stringify({
-      name: "nested-script-project", private: true, packageManager: "pnpm@11.24.0",
+      name: "nested-script-project", private: true, packageManager: "pnpm@11.20.0",
       scripts: { check: "pnpm --version > nested-version" },
     }));
 
@@ -124,7 +124,7 @@ function registerPnpmScriptArgumentTests() {
       process.chdir(project);
       assert.equal(runPnpm({ ...fixture, platform, args: ["check"] }), 0);
     } finally {process.chdir(cwd);}
-    assert.equal(fs.readFileSync(join(project, "nested-version"), "utf8").trim(), "11.24.0");
+    assert.equal(fs.readFileSync(join(project, "nested-version"), "utf8").trim(), "11.20.0");
   });
 }
 
@@ -345,7 +345,7 @@ if (process.argv.includes('--metadata-probe')) {
   fs.writeFileSync(join(cache, 'child/metadata.json'), JSON.stringify({ umask: process.umask() }));
   fs.writeFileSync(join(process.env.HOME, 'child-metadata'), 'private invocation data');
   if (process.argv.includes('--metadata-nonzero')) { process.exitCode = 7; }
-} else { process.stdout.write('11.24.0\\n'); }
+} else { process.stdout.write('11.20.0\\n'); }
 `);
   for (const [entry, root, leaf] of [[artifact, join(fixture.root, "node-payload"), artifact.installDirectory],
     [fixture.lock.tools.pnpm, dirname(pnpmRoot), "package"]]) {

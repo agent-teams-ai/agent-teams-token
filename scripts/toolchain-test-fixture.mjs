@@ -64,14 +64,14 @@ function createArchives(root, artifacts) {
   const pnpmPayload = join(root, "pnpm-payload", "package");
   mkdirSync(join(pnpmPayload, "bin"), { recursive: true });
   mkdirSync(join(pnpmPayload, "dist"), { recursive: true });
-  writeFileSync(join(pnpmPayload, "bin", "pnpm.cjs"), "process.stdout.write('11.24.0\\n');\n");
+  writeFileSync(join(pnpmPayload, "bin", "pnpm.cjs"), "process.stdout.write('11.20.0\\n');\n");
   writeFileSync(
     join(pnpmPayload, "dist", "pnpm.mjs"),
     [
       "// Runtime payload intentionally differs from the compatibility shim.",
       "import { spawnSync } from 'node:child_process';",
       "import { readFileSync } from 'node:fs';",
-      "if (process.argv[2] === '--version') { process.stdout.write('11.24.0\\n'); }",
+      "if (process.argv[2] === '--version') { process.stdout.write('11.20.0\\n'); }",
       "else {",
       "  const directoryIndex = process.argv.indexOf('--dir');",
       "  const runIndex = process.argv.indexOf('run');",
@@ -84,7 +84,7 @@ function createArchives(root, artifacts) {
       "",
     ].join("\n"),
   );
-  writeFileSync(join(pnpmPayload, "package.json"), '{"name":"pnpm","version":"11.24.0"}\n');
+  writeFileSync(join(pnpmPayload, "package.json"), '{"name":"pnpm","version":"11.20.0"}\n');
   const pnpm = join(artifacts, "pnpm-test.tgz");
   execFileSync("tar", ["-czf", pnpm, "-C", join(root, "pnpm-payload"), "package"]);
   return { agave, agavePayload, agaveVersions, foundry, foundryPayload, node, pnpm, solc };
@@ -265,7 +265,7 @@ function writePathSemanticPnpmFixture(root) {
   const script = join(root, "pnpm-runtime.mjs");
   writeFileSync(script, [
     "import { basename } from 'node:path';",
-    "if (basename(import.meta.filename) === 'pnpm.mjs') process.stdout.write('11.24.0\\n');",
+    "if (basename(import.meta.filename) === 'pnpm.mjs') process.stdout.write('11.20.0\\n');",
     "",
   ].join("\n"));
   return script;
@@ -316,7 +316,7 @@ export function assertPrivateInvocationRejectsAmbientConfig(context) {
       private: true,
       scripts: { probe: "printf safe > probe-output" },
     })}\n`);
-    const pnpm = join(repositoryRoot, ".tools", "pnpm-11.24.0", "dist", "pnpm.mjs");
+    const pnpm = join(repositoryRoot, ".tools", "pnpm-11.20.0", "dist", "pnpm.mjs");
     executeOpenedNode({
       node: { path: process.execPath, sha256: digest(process.execPath) },
       script: { path: pnpm, sha256: digest(pnpm) },
@@ -392,7 +392,7 @@ export function assertDarwinMjsSnapshotEntrypointWorks() {
       node: { path: node, sha256: digest(node) },
       script: { path: script, sha256: digest(script) },
       args: ["--version"], platform: "darwin",
-    }), "11.24.0");
+    }), "11.20.0");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
