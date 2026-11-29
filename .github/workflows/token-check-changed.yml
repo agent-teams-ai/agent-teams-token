@@ -1,0 +1,128 @@
+name: Token changed-check diagnostic
+
+on:
+  push:
+    branches: [diagnostic/token-check-changed-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-check-changed-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  changed-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Bound to the exact final policy, rollback-hash and documentation candidate.
+      CANDIDATE_SHA: 41af42ce281cab367c11fd4671ad7a5f36aea72b
+      CANDIDATE_TREE: 30fa5c3ea58b13df9632ac821c84d01bd472b68c
+      BASE_SHA: 42c88484f5d97335c0ebac0624d3f53583768d93
+    steps:
+      - name: Require the exact reviewed final candidate binding
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$CANDIDATE_TREE" =~ ^[a-f0-9]{40}$ ]]
+          test "$CANDIDATE_SHA" != 0000000000000000000000000000000000000000
+          test "$CANDIDATE_TREE" != 0000000000000000000000000000000000000000
+          test "$GITHUB_REPOSITORY" = agent-teams-ai/agent-teams-token
+          test "$GITHUB_REPOSITORY_ID" = 1348461381
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/diagnostic/token-check-changed-20261129
+      - name: Checkout reviewed changed-check driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: driver
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout exact clean final candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind the exact candidate and immutable comparison base
+        run: |
+          set -euo pipefail
+          test "$(git -C driver rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C consumer rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C consumer rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test "$(git -C driver diff --name-status --no-renames "$CANDIDATE_SHA" HEAD --)" = "$(printf 'A\t.github/workflows/token-check-changed.yml')"
+          changedRoot="$RUNNER_TEMP/token-check-changed-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$changedRoot"
+          mkdir -m 700 "$changedRoot/evidence"
+          printf 'CHANGED_CHECK_ROOT=%s\n' "$changedRoot" >> "$GITHUB_ENV"
+          cd consumer
+          scripts/assert-complete-history.sh "$CANDIDATE_SHA" "$BASE_SHA" > "$changedRoot/evidence/history.before.log" 2>&1
+          cat "$changedRoot/evidence/history.before.log"
+          scripts/assert-clean-head.sh "$CANDIDATE_SHA"
+          git ls-files --stage -z > "$changedRoot/evidence/source-index.before"
+          git log -1 --format=fuller > "$changedRoot/evidence/source-commit.txt"
+          cp tooling/toolchain.lock.json pnpm-lock.yaml package.json pnpm-workspace.yaml "$changedRoot/evidence/"
+          printf 'candidate=%s\ntree=%s\nbase=%s\ndriver=%s\nrun=%s\nattempt=%s\n' "$CANDIDATE_SHA" "$CANDIDATE_TREE" "$BASE_SHA" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$changedRoot/evidence/binding.txt"
+      - name: Fetch and verify the checksum-bound Core toolchain
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap fetch 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/core-fetch.log"
+          ./dev bootstrap install --offline 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/core-install.log"
+          ./dev bootstrap verify --offline 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/core-verify.log"
+          ./dev doctor --scope=core 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/core-doctor.log"
+          test "$(.tools/bin/node --version)" = v26.12.1
+          test "$(./dev bootstrap run-pnpm --version)" = 11.20.0
+          scripts/assert-clean-head.sh "$CANDIDATE_SHA"
+      - name: Stage the finite public SDK check inputs
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap sdk-inputs --fetch 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/sdk-inputs.log"
+      - name: Install the actual frozen workspace with strict engines and peers
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          ./dev bootstrap run-pnpm install --frozen-lockfile --config.engine-strict=true --config.strict-peer-dependencies=true 2>&1 | tee "$CHANGED_CHECK_ROOT/evidence/frozen-install.log"
+          scripts/assert-clean-head.sh "$CANDIDATE_SHA"
+          compilerRoot="$(realpath node_modules/typescript)"
+          jq -e '.name == "typescript" and .version == "7.0.2" and .optionalDependencies["@typescript/typescript-linux-x64"] == "7.0.2"' "$compilerRoot/package.json"
+          jq -e '.name == "@typescript/typescript-linux-x64" and .version == "7.0.2"' "$compilerRoot/../@typescript/typescript-linux-x64/package.json"
+          cp "$compilerRoot/package.json" "$CHANGED_CHECK_ROOT/evidence/compiler-manifest.json"
+          cp "$compilerRoot/../@typescript/typescript-linux-x64/package.json" "$CHANGED_CHECK_ROOT/evidence/native-compiler-manifest.json"
+      - name: Run the existing changed-check command against the immutable base
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          changedExit=0
+          ./dev bootstrap run-pnpm run check:changed --base "$BASE_SHA" --json > "$CHANGED_CHECK_ROOT/evidence/check-changed.stdout.log" 2> "$CHANGED_CHECK_ROOT/evidence/check-changed.stderr.log" || changedExit=$?
+          cat "$CHANGED_CHECK_ROOT/evidence/check-changed.stdout.log"
+          cat "$CHANGED_CHECK_ROOT/evidence/check-changed.stderr.log"
+          test "$changedExit" -eq 0
+          printf 'TOKEN_CHECK_CHANGED_COMPLETE candidate=%s base=%s product-rollback=not-executed\n' "$CANDIDATE_SHA" "$BASE_SHA"
+      - name: Reassert the complete history and unchanged source
+        if: ${{ always() && env.CHANGED_CHECK_ROOT != '' }}
+        working-directory: consumer
+        run: |
+          set -euo pipefail
+          scripts/assert-complete-history.sh "$CANDIDATE_SHA" "$BASE_SHA" > "$CHANGED_CHECK_ROOT/evidence/history.after.log" 2>&1
+          cat "$CHANGED_CHECK_ROOT/evidence/history.after.log"
+          scripts/assert-clean-head.sh "$CANDIDATE_SHA"
+          git ls-files --stage -z > "$CHANGED_CHECK_ROOT/evidence/source-index.after"
+          cmp "$CHANGED_CHECK_ROOT/evidence/source-index.before" "$CHANGED_CHECK_ROOT/evidence/source-index.after"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+      - name: Preserve changed-check output and real failures
+        if: ${{ always() && env.CHANGED_CHECK_ROOT != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: token-check-changed-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.CHANGED_CHECK_ROOT }}/evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
