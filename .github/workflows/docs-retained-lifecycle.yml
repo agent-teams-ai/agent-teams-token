@@ -1,0 +1,166 @@
+name: Token native Host and Docs retained lifecycle diagnostic
+
+on:
+  push:
+    branches: [diagnostic/docs-retained-lifecycle-token-native-host-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-retained-lifecycle-${{ github.repository_id }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  retained-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      COREPACK_ARCHIVE_INTEGRITY: sha512-SiiJsBhZqdBiPHTEl6OT3sASrRrKIcYTQMsVGXx6EE/gM8WFMwYjeIX8Tt8RiU4Iv2J6LbT8KpGfCOsBpRWB/w==
+      NPM_CONFIG_AUDIT: 'false'
+      NPM_CONFIG_FUND: 'false'
+      NODE_OPTIONS: --max-old-space-size=2048
+      GOMEMLIMIT: 1GiB
+      GOMAXPROCS: '2'
+    steps:
+      - name: Checkout reviewed diagnostic driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: driver
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout exact reviewed Host source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f3619f2bc6f7ecc44b9a09b68d207b1fc3043a7e
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an explicitly bound actual cohort target
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "agent-teams-ai/agent-teams-token"
+          test "$GITHUB_REPOSITORY_ID" = "1348461381"
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/diagnostic/docs-retained-lifecycle-token-native-host-20261129
+          test "$(git -C driver rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C consumer rev-parse HEAD)" = "f3619f2bc6f7ecc44b9a09b68d207b1fc3043a7e"
+          test -z "$(git -C consumer status --porcelain)"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync} from "node:fs";
+            const binding=JSON.parse(readFileSync("driver/scripts/diagnostics/docs-retained-lifecycle.binding.json","utf8"));
+            assert(binding.target && binding.authority && binding.controller.integrity && binding.controller.kernelIntegrity,
+              "This preparation remains UNBOUND until the real cohort is QUALIFIED and the exact current authority is reviewed.");
+          '
+          lifecycleRoot="$RUNNER_TEMP/docs-retained-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$lifecycleRoot"
+          mkdir "$lifecycleRoot/corepack" "$lifecycleRoot/pnpm-store" "$lifecycleRoot/tooling-evidence"
+          cp driver/scripts/diagnostics/docs-retained-lifecycle.binding.json "$lifecycleRoot/tooling-evidence/"
+          printf 'LIFECYCLE_ROOT=%s\n' "$lifecycleRoot" >> "$GITHUB_ENV"
+          printf 'COREPACK_HOME=%s\n' "$lifecycleRoot/corepack" >> "$GITHUB_ENV"
+          printf 'pnpm_config_store_dir=%s\n' "$lifecycleRoot/pnpm-store" >> "$GITHUB_ENV"
+      - name: Setup the exact retained controller runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.22.3
+          check-latest: false
+          package-manager-cache: false
+      - name: Retain physical Node 24 and checksum-verified Corepack 0.36.0
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = v24.22.3
+          selectedNode="$(node -p 'process.execPath')"
+          archive="$LIFECYCLE_ROOT/tooling-evidence/corepack-0.36.0.tgz"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 60 --max-filesize 16777216 --output "$archive" https://registry.npmjs.org/corepack/-/corepack-0.36.0.tgz
+          metadata="$LIFECYCLE_ROOT/tooling-evidence/corepack-0.36.0-metadata.json"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 60 --max-filesize 1048576 --output "$metadata" https://registry.npmjs.org/corepack/0.36.0
+          "$selectedNode" --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync,writeFileSync} from "node:fs";
+            import {createHash} from "node:crypto";
+            const bytes=readFileSync(process.argv[1]), metadataBytes=readFileSync(process.argv[2]);
+            const metadata=JSON.parse(metadataBytes.toString("utf8"));
+            assert.equal(metadata.name,"corepack"); assert.equal(metadata.version,"0.36.0");
+            assert.equal(metadata.dist.tarball,"https://registry.npmjs.org/corepack/-/corepack-0.36.0.tgz");
+            const integrity="sha512-"+createHash("sha512").update(bytes).digest("base64");
+            assert.equal(integrity,process.env.COREPACK_ARCHIVE_INTEGRITY);
+            assert.equal(metadata.dist.integrity,integrity);
+            writeFileSync(process.argv[3],JSON.stringify({
+              integrity,archiveSha256:createHash("sha256").update(bytes).digest("hex"),
+              metadataSha256:createHash("sha256").update(metadataBytes).digest("hex"),
+              metadataSource:"https://registry.npmjs.org/corepack/0.36.0",observedAt:new Date().toISOString()
+            },null,2)+"\n",{flag:"wx"});
+          ' "$archive" "$metadata" "$LIFECYCLE_ROOT/tooling-evidence/corepack-archive.json"
+          packageRoot="$LIFECYCLE_ROOT/corepack-package"
+          mkdir "$packageRoot"
+          tar --extract --gzip --file "$archive" --directory "$packageRoot" --no-same-owner
+          corepackJs="$packageRoot/package/dist/corepack.js"
+          test -f "$corepackJs"
+          test "$("$selectedNode" "$corepackJs" --version)" = 0.36.0
+          printf 'AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE=%s\n' "$selectedNode" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT=%s\n' "$corepackJs" >> "$GITHUB_ENV"
+      - name: Setup the exact managed target runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.12.1
+          check-latest: false
+          package-manager-cache: false
+      - name: Retain physical Node 26 and prepare the isolated native compiler
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = v26.12.1
+          printf 'AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+          toolsRoot="$LIFECYCLE_ROOT/typecheck"
+          mkdir "$toolsRoot"
+          node --input-type=module -e '
+            import {writeFileSync} from "node:fs";
+            writeFileSync(process.argv[1],JSON.stringify({
+              name:"docs-retained-lifecycle-typecheck",private:true,type:"module",packageManager:"pnpm@11.20.0",
+              devDependencies:{"typescript":"7.0.2","@types/node":"24.19.1"}
+            },null,2)+"\n",{flag:"wx"});
+          ' "$toolsRoot/package.json"
+          cd "$toolsRoot"
+          "$AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE" "$AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT" pnpm@11.20.0 install --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies --registry=https://registry.npmjs.org/
+          cp package.json pnpm-lock.yaml "$LIFECYCLE_ROOT/tooling-evidence/"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync,writeFileSync} from "node:fs";
+            import {createRequire} from "node:module";
+            const require=createRequire(process.argv[1]+"/package.json");
+            const compilerPath=require.resolve("typescript/package.json");
+            const compiler=JSON.parse(readFileSync(compilerPath,"utf8"));
+            assert.equal(compiler.name,"typescript"); assert.equal(compiler.version,"7.0.2");
+            const nativeName="@typescript/typescript-"+process.platform+"-"+process.arch;
+            assert.equal(compiler.optionalDependencies[nativeName],"7.0.2");
+            const nativePath=createRequire(compilerPath).resolve(nativeName+"/package.json");
+            const native=JSON.parse(readFileSync(nativePath,"utf8"));
+            assert.equal(native.name,nativeName); assert.equal(native.version,"7.0.2");
+            writeFileSync(process.argv[2],JSON.stringify({compilerPath,compiler,nativePath,native},null,2)+"\n",{flag:"wx"});
+          ' "$toolsRoot" "$LIFECYCLE_ROOT/tooling-evidence/compiler.json"
+      - name: Strictly typecheck the finite lifecycle helper
+        run: |
+          set -euo pipefail
+          toolsRoot="$LIFECYCLE_ROOT/typecheck"
+          node "$toolsRoot/node_modules/typescript/bin/tsc" --project "$GITHUB_WORKSPACE/driver/tsconfig.docs-retained-lifecycle.json" --typeRoots "$toolsRoot/node_modules/@types" --pretty false
+      - name: Execute the retained public upgrade, replay, restore and reapply
+        run: |
+          set -euo pipefail
+          "$AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE" "$GITHUB_WORKSPACE/driver/scripts/diagnostics/docs-retained-lifecycle.ts" 2>&1 | tee "$LIFECYCLE_ROOT/tooling-evidence/lifecycle.log"
+      - name: Preserve observations and real failures
+        if: ${{ always() && env.LIFECYCLE_ROOT != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docs-retained-lifecycle-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.LIFECYCLE_ROOT }}/evidence/
+            ${{ env.LIFECYCLE_ROOT }}/proofs/
+            ${{ env.LIFECYCLE_ROOT }}/tooling-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
