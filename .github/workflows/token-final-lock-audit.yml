@@ -1,0 +1,99 @@
+name: Token final lock advisory evidence
+
+on:
+  push:
+    branches: [diagnostic/token-native-lock-audit-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-final-lock-audit-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  advisory-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      NPM_CONFIG_AUDIT: 'false'
+      NPM_CONFIG_FUND: 'false'
+      NODE_OPTIONS: --max-old-space-size=2048
+      GOMEMLIMIT: 1GiB
+      GOMAXPROCS: '2'
+    steps:
+      - name: Checkout reviewed audit driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: driver
+          persist-credentials: false
+      - name: Checkout exact final consumer candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 88a2ebc3aeab4e01c0761cca0d2e555a89cc32f6
+          path: audited
+          persist-credentials: false
+      - name: Setup the exact consumer runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 26.12.1
+          check-latest: false
+          package-manager-cache: false
+      - name: Provision isolated checksum-verified pnpm and native TypeScript 7
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = v26.12.1
+          auditRoot="$RUNNER_TEMP/token-final-audit-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$auditRoot"
+          mkdir "$auditRoot/evidence" "$auditRoot/typecheck" "$auditRoot/pnpm" "$auditRoot/pnpm-store"
+          printf 'AUDIT_ROOT=%s\n' "$auditRoot" >> "$GITHUB_ENV"
+          export pnpm_config_store_dir="$auditRoot/pnpm-store"
+          archive="$auditRoot/evidence/pnpm-11.20.0.tgz"
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-time 60 --max-filesize 33554432 --output "$archive" https://registry.npmjs.org/pnpm/-/pnpm-11.20.0.tgz
+          printf '34e198cb1e43237517ecedfd31f9ae26a6c0a3e5366ce58a2d05f4b21fb5f19a  %s\n' "$archive" | sha256sum --check --strict
+          tar --extract --gzip --file "$archive" --directory "$auditRoot/pnpm" --no-same-owner
+          pnpmEntry="$auditRoot/pnpm/package/bin/pnpm.mjs"
+          test "$(node "$pnpmEntry" --version)" = 11.20.0
+          cat > "$auditRoot/typecheck/package.json" <<'JSON'
+          {"name":"token-final-lock-audit-typecheck","private":true,"type":"module","packageManager":"pnpm@11.20.0","devDependencies":{"typescript":"7.0.2","@types/node":"24.19.1","yaml":"2.9.0"}}
+          JSON
+          cd "$auditRoot/typecheck"
+          node "$pnpmEntry" install --ignore-scripts --ignore-pnpmfile --engine-strict --strict-peer-dependencies --registry=https://registry.npmjs.org/
+          cp package.json pnpm-lock.yaml "$auditRoot/evidence/"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import {readFileSync,writeFileSync} from "node:fs";
+            import {createRequire} from "node:module";
+            const require=createRequire(process.argv[1]+"/package.json");
+            const compilerPath=require.resolve("typescript/package.json");
+            const compiler=JSON.parse(readFileSync(compilerPath,"utf8"));
+            assert.equal(compiler.name,"typescript"); assert.equal(compiler.version,"7.0.2");
+            const nativeName="@typescript/typescript-"+process.platform+"-"+process.arch;
+            assert.equal(compiler.optionalDependencies[nativeName],"7.0.2");
+            const nativePath=createRequire(compilerPath).resolve(nativeName+"/package.json");
+            const native=JSON.parse(readFileSync(nativePath,"utf8"));
+            assert.equal(native.name,nativeName); assert.equal(native.version,"7.0.2");
+            writeFileSync(process.argv[2],JSON.stringify({compilerPath,compiler,nativePath,native},null,2)+"\n",{flag:"wx"});
+          ' "$auditRoot/typecheck" "$auditRoot/evidence/compiler.json"
+      - name: Strictly typecheck the finite audit helper
+        run: |
+          set -euo pipefail
+          node "$AUDIT_ROOT/typecheck/node_modules/typescript/bin/tsc" --project "$GITHUB_WORKSPACE/driver/tsconfig.token-final-lock-audit.json" --typeRoots "$AUDIT_ROOT/typecheck/node_modules/@types" --pretty false
+      - name: Audit every physical locked package through the official registry
+        run: |
+          set -euo pipefail
+          node "$GITHUB_WORKSPACE/driver/scripts/diagnostics/token-final-lock-audit.ts" 2>&1 | tee "$AUDIT_ROOT/evidence/audit.log"
+      - name: Retain actual response, full inventory and failures
+        if: ${{ always() && env.AUDIT_ROOT != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: token-final-lock-audit-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.AUDIT_ROOT }}/evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
