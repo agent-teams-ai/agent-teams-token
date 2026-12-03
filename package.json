@@ -73,7 +73,9 @@
     "@agent-teams/docs-protocol-agent-teams": "0.3.2",
     "@agent-teams/engineering-foundation": "1.7.2",
     "@types/node": "catalog:",
+    "eslint": "10.3.0",
     "oxlint": "catalog:",
+    "stack-toolchain": "0.4.0",
     "typescript": "catalog:",
     "@agent-teams/supply": "workspace:*",
     "@noble/hashes": "catalog:"
