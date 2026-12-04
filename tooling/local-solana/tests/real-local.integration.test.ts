@@ -46,9 +46,9 @@ test("two separately spawned real fixture processes hold distinct cross-process 
   assert.equal(available, true);
   const boundary = await mkdtemp(join(tmpdir(), "agtmai-real-parallel-")); await chmod(boundary, 0o700);
   try {
-    const script = join(repositoryRoot, "scripts/solana/local-fixture.ts");
+    const script = join(repositoryRoot, "tooling/local-solana/tests/helpers/cli-boundary.ts");
     for (let round = 0; round < parallelStressRounds; round += 1) {
-      await runFixturePair(script, join(boundary, `${round}-one`), join(boundary, `${round}-two`));
+      await runFixturePair(script, join(boundary, `${round}-one`), join(boundary, `${round}-two`), round);
     }
   }
   finally { await rm(boundary, { recursive: true, force: true }); }
@@ -67,22 +67,32 @@ test("missing private failure evidence falls back to the sanitized public bounda
   assert.equal(publicFailureDiagnostic({ status: "FAILED", diagnosticCode: "SOLANA_RPC_LISTENER_IDENTITY" }), "SOLANA_CHILD_BOUNDARY_INVALID");
 });
 
-async function runFixturePair(script: string, firstOutput: string, secondOutput: string): Promise<void> {
+async function runFixturePair(script: string, firstOutput: string, secondOutput: string, round: number): Promise<void> {
   const results = await Promise.allSettled([runFixtureProcess(script, firstOutput), runFixtureProcess(script, secondOutput)]);
-  const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
-  if (failure !== undefined) { throw failure.reason; }
+  const failures = results.flatMap((result, side) => result.status === "rejected"
+    ? [new Error(`real fixture pair round=${round + 1} side=${side + 1} failed`, { cause: result.reason })] : []);
+  if (failures.length > 0) { throw new AggregateError(failures, "real fixture pair failed"); }
 }
 
 async function runFixtureProcess(script: string, output: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(process.execPath, [script, "--output", output], { cwd: repositoryRoot, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [script, "real-fixture", "--output", output], { cwd: repositoryRoot, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+    let privateCodes: readonly string[] | undefined;
+    child.on("message", (value: unknown) => {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) { return; }
+      const message = value as Record<string, unknown>;
+      if (Object.keys(message).toSorted().join(",") === "codes,phase,type"
+        && message.type === "fixture-private-failure" && message.phase === "unreported"
+        && Array.isArray(message.codes) && message.codes.length > 0 && message.codes.length <= 8
+        && message.codes.every((code: unknown) => typeof code === "string" && /^[A-Z][A-Z0-9_]{2,95}$/u.test(code))) { privateCodes = message.codes; }
+    });
     let stdout = ""; let stderr = ""; let timedOut = false; let killTimer: NodeJS.Timeout | undefined;
     const timer = setTimeout(() => {
       timedOut = true; child.kill("SIGTERM"); killTimer = setTimeout(() => { child.kill("SIGKILL"); }, 5_000);
     }, 120_000);
     const cleanup = (): void => { clearTimeout(timer); if (killTimer !== undefined) { clearTimeout(killTimer); } };
-    child.stdout.on("data", (chunk) => { stdout = bounded(stdout, String(chunk)); });
-    child.stderr.on("data", (chunk) => { stderr = bounded(stderr, String(chunk)); });
+    child.stdout!.on("data", (chunk) => { stdout = bounded(stdout, String(chunk)); });
+    child.stderr!.on("data", (chunk) => { stderr = bounded(stderr, String(chunk)); });
     child.once("close", (code) => {
       cleanup();
       if (timedOut) { reject(new Error("fixture process exceeded bounded deadline")); return; }
@@ -90,7 +100,8 @@ async function runFixtureProcess(script: string, output: string): Promise<void> 
       if (code === 0 && result.status === "READY") { resolve(); return; }
       const fallback = publicFailureDiagnostic(result);
       void readdir(output).then(async (bundles) => await failureDiagnostic(output, bundles, fallback), () => fallback)
-        .then((diagnostic) => reject(new Error("fixture process failed with sanitized diagnostic " + diagnostic)));
+        .then((diagnostic) => reject(new Error("fixture process failed with sanitized diagnostic " + diagnostic
+          + "; private phase=unreported codes=" + (privateCodes?.join(",") ?? "UNAVAILABLE"))));
     });
     child.once("error", () => { cleanup(); reject(new Error("fixture process spawn failed")); });
   });

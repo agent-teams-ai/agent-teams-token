@@ -21,7 +21,7 @@ interface CliIo {
 
 type FixtureExecution = (args: readonly string[]) => Promise<{ readonly jsonPath: string; readonly markdownPath: string }>;
 
-async function executeFixture(args: readonly string[]) {
+export async function executeFixture(args: readonly string[]) {
   const repositoryRoot = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
   const outputIndex = args.indexOf("--output");
   if (args.length !== 2 || outputIndex !== 0 || !args[1]?.startsWith("/")) { throw new CliUsageError(); }
