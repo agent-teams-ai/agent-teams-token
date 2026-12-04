@@ -5,6 +5,8 @@ packages:
 
 catalogMode: strict
 autoInstallPeers: false
+overrides:
+  '@microsoft/api-extractor@7.58.12>minimatch': 11.0.10
 publicHoistPattern:
   - '@agent-teams/repository-mutation'
 catalog:

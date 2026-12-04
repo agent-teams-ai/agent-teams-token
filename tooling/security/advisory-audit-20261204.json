@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "scope": "local-exact-final-lock-primary-advisory-audit",
+  "sourceBase": "8ca6627167bfbc2ffa6be93be1e58b48be94536f",
+  "sourceCandidatePublished": false,
+  "lockGitBlob": "cb806393734c7054d9e822d7c6e624d8e919da1a",
+  "lockSha256": "69390171cb8ad49ea084714ae6ffbcbfbce092f1a35fea18d89fa593cec3262d",
+  "observedAt": "2026-12-04T09:36:24.408047+00:00",
+  "auditor": "Python urllib (public data-only payload)",
+  "pnpm": "11.24.0",
+  "endpoint": "https://registry.npmjs.org/-/npm/v1/security/advisories/bulk",
+  "httpStatus": 200,
+  "publicPayloadVerified": true,
+  "packageCoordinates": 128,
+  "inventory": {
+    "@agent-teams/docs-protocol-agent-teams": [
+      "0.3.2"
+    ],
+    "@agent-teams/docs-protocol": [
+      "0.6.2"
+    ],
+    "@agent-teams/document-authoring": [
+      "0.3.2"
+    ],
+    "@agent-teams/engineering-foundation": [
+      "1.7.2"
+    ],
+    "@agent-teams/repository-mutation": [
+      "0.2.2"
+    ],
+    "@emnapi/core": [
+      "1.11.2"
+    ],
+    "@emnapi/runtime": [
+      "1.11.2"
+    ],
+    "@emnapi/wasi-threads": [
+      "1.2.2"
+    ],
+    "@isaacs/nonrecursive-glob-match": [
+      "1.1.0"
+    ],
+    "@microsoft/api-extractor-model": [
+      "7.33.10"
+    ],
+    "@microsoft/api-extractor": [
+      "7.58.12"
+    ],
+    "@microsoft/tsdoc-config": [
+      "0.18.2"
+    ],
+    "@microsoft/tsdoc": [
+      "0.16.0",
+      "0.17.0"
+    ],
+    "@napi-rs/wasm-runtime": [
+      "1.2.4"
+    ],
+    "@noble/hashes": [
+      "2.4.0"
+    ],
+    "@oxc-parser/binding-android-arm-eabi": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-android-arm64": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-darwin-arm64": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-darwin-x64": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-freebsd-x64": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-arm-gnueabihf": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-arm-musleabihf": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-arm64-gnu": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-arm64-musl": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-ppc64-gnu": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-riscv64-gnu": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-riscv64-musl": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-s390x-gnu": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-x64-gnu": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-linux-x64-musl": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-openharmony-arm64": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-wasm32-wasi": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-win32-arm64-msvc": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-win32-ia32-msvc": [
+      "0.142.0"
+    ],
+    "@oxc-parser/binding-win32-x64-msvc": [
+      "0.142.0"
+    ],
+    "@oxc-project/types": [
+      "0.142.0"
+    ],
+    "@oxlint/binding-android-arm-eabi": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-android-arm64": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-darwin-arm64": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-darwin-x64": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-freebsd-x64": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-arm-gnueabihf": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-arm-musleabihf": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-arm64-gnu": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-arm64-musl": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-ppc64-gnu": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-riscv64-gnu": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-riscv64-musl": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-s390x-gnu": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-x64-gnu": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-linux-x64-musl": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-openharmony-arm64": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-win32-arm64-msvc": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-win32-ia32-msvc": [
+      "1.80.0"
+    ],
+    "@oxlint/binding-win32-x64-msvc": [
+      "1.80.0"
+    ],
+    "@rushstack/node-core-library": [
+      "5.23.3"
+    ],
+    "@rushstack/problem-matcher": [
+      "0.2.1"
+    ],
+    "@rushstack/rig-package": [
+      "0.7.3"
+    ],
+    "@rushstack/terminal": [
+      "0.24.2"
+    ],
+    "@rushstack/ts-command-line": [
+      "5.3.12"
+    ],
+    "@tybys/wasm-util": [
+      "0.10.4"
+    ],
+    "@types/argparse": [
+      "1.0.38"
+    ],
+    "@types/node": [
+      "24.13.3"
+    ],
+    "@typescript/typescript-aix-ppc64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-darwin-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-darwin-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-freebsd-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-freebsd-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-arm": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-loong64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-mips64el": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-ppc64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-riscv64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-s390x": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-linux-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-netbsd-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-netbsd-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-openbsd-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-openbsd-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-sunos-x64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-win32-arm64": [
+      "7.0.2"
+    ],
+    "@typescript/typescript-win32-x64": [
+      "7.0.2"
+    ],
+    "ajv-draft-04": [
+      "1.0.0"
+    ],
+    "ajv-formats": [
+      "3.0.1"
+    ],
+    "ajv": [
+      "8.18.0",
+      "8.20.0"
+    ],
+    "argparse": [
+      "1.0.10"
+    ],
+    "balanced-match": [
+      "4.0.4"
+    ],
+    "brace-expansion": [
+      "5.0.12"
+    ],
+    "diff": [
+      "8.0.4"
+    ],
+    "es-errors": [
+      "1.3.0"
+    ],
+    "fast-deep-equal": [
+      "3.1.3"
+    ],
+    "fast-uri": [
+      "3.1.9"
+    ],
+    "fs-extra": [
+      "11.3.6"
+    ],
+    "function-bind": [
+      "1.1.2"
+    ],
+    "graceful-fs": [
+      "4.2.11"
+    ],
+    "has-flag": [
+      "4.0.0"
+    ],
+    "hasown": [
+      "2.0.4"
+    ],
+    "import-lazy": [
+      "4.0.0"
+    ],
+    "is-core-module": [
+      "2.17.0"
+    ],
+    "jju": [
+      "1.4.0"
+    ],
+    "json-schema-traverse": [
+      "1.0.0"
+    ],
+    "jsonc-parser": [
+      "3.3.1"
+    ],
+    "jsonfile": [
+      "6.2.1"
+    ],
+    "minimatch": [
+      "11.0.10"
+    ],
+    "minisearch": [
+      "7.2.0"
+    ],
+    "oxc-parser": [
+      "0.142.0"
+    ],
+    "oxlint": [
+      "1.80.0"
+    ],
+    "path-parse": [
+      "1.0.7"
+    ],
+    "proper-lockfile": [
+      "4.1.2"
+    ],
+    "require-from-string": [
+      "2.0.2"
+    ],
+    "resolve": [
+      "1.22.12"
+    ],
+    "retry": [
+      "0.12.0"
+    ],
+    "semver": [
+      "7.7.4"
+    ],
+    "signal-exit": [
+      "3.0.7"
+    ],
+    "source-map": [
+      "0.6.1"
+    ],
+    "sprintf-js": [
+      "1.0.3"
+    ],
+    "string-argv": [
+      "0.3.2"
+    ],
+    "supports-color": [
+      "8.1.1"
+    ],
+    "supports-preserve-symlinks-flag": [
+      "1.0.0"
+    ],
+    "tslib": [
+      "2.8.1"
+    ],
+    "typescript": [
+      "5.9.3",
+      "7.0.2"
+    ],
+    "undici-types": [
+      "7.18.2"
+    ],
+    "universalify": [
+      "2.0.1"
+    ],
+    "yaml": [
+      "2.9.0"
+    ]
+  },
+  "advisories": {},
+  "python": "3.12.16",
+  "inventorySha256": "6034d0fc436bc257dfe261448d4bf56b63de1507fddc1fbeb0ccd7cb2c875e7b"
+}
