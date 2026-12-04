@@ -3,7 +3,6 @@ import fs, { access, chmod, lstat, mkdtemp, readFile, readdir, rm } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join, resolve as pathResolve } from "node:path";
 import test from "node:test";
-import { main } from "../src/composition/index.ts";
 import childProcesses, { spawn, type ChildProcess } from "node:child_process";
 import type { BigIntStats } from "node:fs";
 import { once } from "node:events";
@@ -27,11 +26,9 @@ test("real local validator completes mint-burn-negative-authority lifecycle", { 
   assert.equal(available, true);
   const boundary = await mkdtemp(join(tmpdir(), "agtmai-real-local-")); await chmod(boundary, 0o700); const output = join(boundary, "output");
   try {
-    const exitCode = await main(["--output", output]);
+    const script = join(repositoryRoot, "tooling/local-solana/tests/helpers/cli-boundary.ts");
+    await runFixtureProcess(script, output);
     const bundles = await readdir(output).catch(() => []);
-    if (exitCode !== 0) {
-      assert.equal(exitCode, 0, "real fixture failed with sanitized diagnostic " + await failureDiagnostic(output, bundles));
-    }
     assert.equal(bundles.length, 1, "success must publish exactly one evidence bundle");
     const directory = join(output, bundles[0] as string); assert.match(bundles[0] as string, /^evidence-[A-Za-z0-9._-]+$/u);
     assert.deepEqual((await readdir(directory)).toSorted(), ["READY", "evidence-report.v1.json", "evidence-report.v1.md"]);
