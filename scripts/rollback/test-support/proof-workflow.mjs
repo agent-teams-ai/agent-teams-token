@@ -93,16 +93,30 @@ export function workflowPolicyFixture(context, manifest) {
   cpSync(dirname(requireFromSupply.resolve("yaml/package.json")), join(checkout, "node_modules/yaml"), {
     recursive: true, dereference: true,
   });
-  const repositoryMutationPhysical = join(
-    checkout, "node_modules/.pnpm/@agent-teams+repository-mutation@0.2.2/node_modules/@agent-teams/repository-mutation",
-  );
+  // The six native assertions read current installed package metadata. Copy
+  // those observed manifests as fixture data; no package code is executed here.
+  const requireFromRoot = createRequire(join(repositoryRoot, "package.json"));
+  const requireFromDocs = createRequire(requireFromRoot.resolve("@agent-teams/docs-protocol/package.json"));
+  for (const name of [
+    "@agent-teams/docs-protocol", "@agent-teams/docs-protocol-agent-teams",
+    "@agent-teams/engineering-foundation", "@agent-teams/document-authoring",
+  ]) {
+    const owner = name === "@agent-teams/document-authoring" ? requireFromDocs : requireFromRoot;
+    const destination = join(checkout, "node_modules", name, "package.json");
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(owner.resolve(`${name}/package.json`), destination);
+  }
+  const repositoryMutationSource = realpathSync(join(repositoryRoot, "node_modules/@agent-teams/repository-mutation"));
+  const repositoryMutationVersion = JSON.parse(readFileSync(join(repositoryMutationSource, "package.json"), "utf8")).version;
+  const repositoryMutationRelative = `@agent-teams+repository-mutation@${repositoryMutationVersion}/node_modules/@agent-teams/repository-mutation`;
+  const repositoryMutationPhysical = join(checkout, "node_modules/.pnpm", repositoryMutationRelative);
   mkdirSync(dirname(repositoryMutationPhysical), { recursive: true });
-  cpSync(realpathSync(join(repositoryRoot, "node_modules/@agent-teams/repository-mutation")), repositoryMutationPhysical, {
+  cpSync(repositoryMutationSource, repositoryMutationPhysical, {
     recursive: true, dereference: true,
   });
   const repositoryMutationLink = join(checkout, "node_modules/@agent-teams/repository-mutation");
   mkdirSync(dirname(repositoryMutationLink), { recursive: true });
-  symlinkSync("../.pnpm/@agent-teams+repository-mutation@0.2.2/node_modules/@agent-teams/repository-mutation", repositoryMutationLink);
+  symlinkSync(`../.pnpm/${repositoryMutationRelative}`, repositoryMutationLink);
   assert.ok(readFileSync(join(checkout, "pnpm-workspace.yaml"), "utf8").startsWith("packages:\n"));
   const fixturePackage = join(checkout, ".tools/pnpm-11.24.0");
   mkdirSync(dirname(fixturePackage), { recursive: true });

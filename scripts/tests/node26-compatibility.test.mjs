@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -14,7 +15,12 @@ const node26WorkflowPath = join(repositoryRoot, ".github/workflows/node26-compat
 const node26WorkflowText = readFileSync(node26WorkflowPath, "utf8");
 const node26Workflow = parse(node26WorkflowText);
 const node26Policy = JSON.parse(readFileSync(join(repositoryRoot, "tooling/compatibility/node26-policy.json"), "utf8"));
-const docsCohortPackages = JSON.parse(readFileSync(join(repositoryRoot, "architecture/foundation/docs-consumer-integration.json"), "utf8")).cohort?.packages;
+const historicalIntegrationBytes = readFileSync(join(repositoryRoot, "scripts/tests/fixtures/docs-managed-stable31/docs-consumer-integration.json"));
+const historicalStateBytes = readFileSync(join(repositoryRoot, "scripts/tests/fixtures/docs-managed-stable31/docs-protocol-managed-state.json"));
+const historicalDocsPackages = JSON.parse(historicalIntegrationBytes).cohort?.packages;
+const requireFromRoot = createRequire(join(repositoryRoot, "package.json"));
+const docsManifestPath = requireFromRoot.resolve("@agent-teams/docs-protocol/package.json");
+const requireFromDocs = createRequire(docsManifestPath);
 
 function pinnedPnpmCli() {
   const candidates = [
@@ -109,23 +115,47 @@ test("Node 26 workflow keeps strict install independent from focused behavior ch
 });
 
 test("Node 26 lane requires strict engines and runs observable regression suites", () => {
+  const caller = readFileSync(join(repositoryRoot, ".github/workflows/docs-protocol.yml"), "utf8");
+  const revision = caller.match(/docs-protocol-authoring\.yml@([a-f0-9]{40})\n$/u)?.[1];
+  assert.ok(revision && revision !== "0".repeat(40), "ordinary Docs caller pins an immutable source");
+  assert.equal(caller, `name: Documentation Protocol\n\non:\n  pull_request:\n  merge_group:\n  push:\n\npermissions:\n  contents: read\n  id-token: write\n\njobs:\n  docs-protocol:\n    uses: agent-teams-ai/.github/.github/workflows/docs-protocol-authoring.yml@${revision}\n`);
+  for (const path of ["docs-consumer-integration.json", "docs-protocol-managed-state.json"]) {
+    assert.throws(() => lstatSync(join(repositoryRoot, "architecture/foundation", path)), { code: "ENOENT" });
+  }
+  // Historical records authenticate only the earlier managed installation.
+  // Current package selection below comes from the live manifest, lock and install.
+  for (const [bytes, expected] of [
+    [historicalIntegrationBytes, "7ac567d5f71adeb5b43c07f3ec2d2ee3c81f28d8f726d1f043938da8b34c1720"],
+    [historicalStateBytes, "8c4c655c43be6ff883e3cd9263a7d166e7440939965333acd9c57a9e9072e10c"],
+  ]) {
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), expected);
+  }
   const packageJson = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8"));
   const lock = parse(readFileSync(join(repositoryRoot, "pnpm-lock.yaml"), "utf8"));
   const workspace = parse(readFileSync(join(repositoryRoot, "pnpm-workspace.yaml"), "utf8"));
-  assert.ok(docsCohortPackages, "accepted cohort packages are required");
+  assert.ok(historicalDocsPackages, "historical Docs package record is required");
   assert.ok(lock.packages, "frozen lock packages are required");
   const lockBlockers = Object.entries(lock.packages)
     .filter(([, value]) => value.engines?.node === ">=24.18.0 <25")
     .map(([name]) => name)
     .toSorted();
   assert.deepEqual(lockBlockers, [], "the frozen lock contains no old Node 24-only package engines");
-  const managedPackages = JSON.parse(readFileSync(join(repositoryRoot, "architecture/foundation/docs-protocol-managed-state.json"), "utf8")).packages;
-  assert.ok(managedPackages, "managed state packages are required");
+  const historicalManagedPackages = JSON.parse(historicalStateBytes).packages;
+  assert.ok(historicalManagedPackages, "historical managed-state packages are required");
+  assert.deepEqual(historicalManagedPackages, historicalDocsPackages, "historical state matches historical integration");
   assert.ok(lock.importers, "frozen lock importers are required");
   const rootImporter = lock.importers["."];
   assert.ok(rootImporter, "frozen lock root importer is required");
   assert.ok(rootImporter.devDependencies, "frozen lock root devDependencies are required");
   assert.ok(packageJson.devDependencies, "root package devDependencies are required");
+  assert.ok(lock.snapshots, "frozen lock snapshots are required");
+  const docsVersion = packageJson.devDependencies["@agent-teams/docs-protocol"];
+  const docsProtocolSnapshot = lock.snapshots[`@agent-teams/docs-protocol@${docsVersion}`];
+  assert.ok(docsProtocolSnapshot, "current Docs Protocol lock snapshot is required");
+  assert.ok(docsProtocolSnapshot.dependencies, "current Docs Protocol lock dependencies are required");
+  const installedDocs = JSON.parse(readFileSync(docsManifestPath, "utf8"));
+  assert.equal(installedDocs.name, "@agent-teams/docs-protocol");
+  assert.equal(installedDocs.version, docsVersion);
   for (const [role, name] of Object.entries({
     docsProtocol: "@agent-teams/docs-protocol",
     docsProtocolAgentTeams: "@agent-teams/docs-protocol-agent-teams",
@@ -133,38 +163,36 @@ test("Node 26 lane requires strict engines and runs observable regression suites
     engineeringFoundation: "@agent-teams/engineering-foundation",
     repositoryMutation: "@agent-teams/repository-mutation",
   })) {
-    const accepted = docsCohortPackages[role];
-    assert.ok(accepted, `${role}: accepted cohort record is required`);
-    assert.equal(typeof accepted.version, "string", `${role}: accepted cohort version must be a string`);
-    assert.ok(accepted.version.length > 0, `${role}: accepted cohort version is required`);
-    assert.equal(typeof accepted.integrity, "string", `${role}: accepted cohort integrity must be a string`);
-    assert.ok(accepted.integrity.length > 0, `${role}: accepted cohort integrity is required`);
-    const { version } = accepted;
+    const direct = ["@agent-teams/docs-protocol", "@agent-teams/docs-protocol-agent-teams", "@agent-teams/engineering-foundation"].includes(name);
+    const selected = direct ? packageJson.devDependencies[name] : docsProtocolSnapshot.dependencies[name];
+    assert.equal(typeof selected, "string", `${role}: current package version must be a string`);
+    assert.ok(selected.length > 0, `${role}: current package version is required`);
+    const version = selected.split("(")[0];
     const metadata = lock.packages[`${name}@${version}`];
     assert.ok(metadata, `${name}@${version}: frozen lock package metadata is required`);
     assert.ok(metadata.engines, `${name}@${version}: frozen lock engines are required`);
     assert.equal(metadata.engines.node, "^24.18.0 || ^26.0.0", name);
     assert.ok(metadata.resolution, `${name}@${version}: frozen lock resolution is required`);
-    assert.equal(metadata.resolution.integrity, accepted.integrity, `${name}: frozen lock integrity matches cohort`);
-    assert.deepEqual(managedPackages[role], accepted, `${role}: managed state matches cohort`);
-    if (["@agent-teams/docs-protocol", "@agent-teams/docs-protocol-agent-teams", "@agent-teams/engineering-foundation"].includes(name)) {
+    assert.match(metadata.resolution.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/u, `${name}: current frozen lock has SHA-512 integrity`);
+    const installedPath = (direct ? requireFromRoot : requireFromDocs).resolve(`${name}/package.json`);
+    const installed = JSON.parse(readFileSync(installedPath, "utf8"));
+    assert.equal(installed.name, name);
+    assert.equal(installed.version, version, `${name}: actual installed version matches the current lock`);
+    assert.equal(installed.engines.node, metadata.engines.node, `${name}: installed engines match the lock`);
+    if (direct) {
       const directPin = rootImporter.devDependencies[name];
       assert.ok(directPin, `${name}: root lock direct pin is required`);
-      assert.equal(directPin.specifier, version, `${name}: root lock specifier matches cohort`);
+      assert.equal(directPin.specifier, version, `${name}: root lock specifier matches current manifest`);
       assert.equal(typeof directPin.version, "string", `${name}: root lock resolution must be a string`);
-      assert.equal(directPin.version.split("(")[0], version, `${name}: root lock resolution matches cohort`);
-      assert.equal(packageJson.devDependencies[name], version, name);
+      assert.equal(directPin.version.split("(")[0], version, `${name}: root lock resolution matches current manifest`);
+    } else {
+      assert.ok(Object.hasOwn(installedDocs.dependencies, name), `${name}: installed Docs declares this transitive dependency`);
     }
   }
-  // Docs Cohort owns this published dependency transitively; Foundation rejects a direct root role.
+  // The published Docs package owns this dependency transitively; Foundation rejects a direct root role.
   assert.equal(packageJson.devDependencies["@agent-teams/repository-mutation"], undefined);
   assert.equal(rootImporter.devDependencies["@agent-teams/repository-mutation"], undefined);
   assert.deepEqual(workspace.publicHoistPattern, ["@agent-teams/repository-mutation"]);
-  assert.ok(lock.snapshots, "frozen lock snapshots are required");
-  const docsProtocolSnapshot = lock.snapshots[`@agent-teams/docs-protocol@${docsCohortPackages.docsProtocol.version}`];
-  assert.ok(docsProtocolSnapshot, "Docs Protocol lock snapshot is required");
-  assert.ok(docsProtocolSnapshot.dependencies, "Docs Protocol lock snapshot dependencies are required");
-  assert.equal(docsProtocolSnapshot.dependencies["@agent-teams/repository-mutation"], docsCohortPackages.repositoryMutation.version, "Docs Protocol lock snapshot resolves cohort repository mutation");
   assert.deepEqual(node26Policy.strictInstall, {
     command: "pnpm install --frozen-lockfile --config.engine-strict=true",
     status: "qualified",
@@ -201,14 +229,17 @@ test("docs gate resolves transitive repository mutation v2 from the root physica
   const physical = realpathSync(installed);
   const manifest = JSON.parse(readFileSync(join(physical, "package.json"), "utf8"));
   assert.equal(manifest.name, "@agent-teams/repository-mutation");
-  assert.ok(docsCohortPackages, "accepted cohort packages are required");
-  const accepted = docsCohortPackages.repositoryMutation;
-  assert.ok(accepted, "repositoryMutation: accepted cohort record is required");
-  assert.equal(typeof accepted.version, "string", "repositoryMutation: accepted cohort version must be a string");
-  const { version } = accepted;
-  assert.ok(version.length > 0, "repositoryMutation: accepted cohort version is required");
+  const packageJson = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8"));
+  const lock = parse(readFileSync(join(repositoryRoot, "pnpm-lock.yaml"), "utf8"));
+  const docsVersion = packageJson.devDependencies["@agent-teams/docs-protocol"];
+  const selected = lock.snapshots[`@agent-teams/docs-protocol@${docsVersion}`]?.dependencies?.["@agent-teams/repository-mutation"];
+  assert.equal(typeof selected, "string", "current Docs snapshot selects repository mutation");
+  const version = selected.split("(")[0];
+  assert.ok(version.length > 0, "current repository mutation version is required");
   assert.equal(manifest.version, version);
-  assert.ok(physical.endsWith(`/node_modules/.pnpm/@agent-teams+repository-mutation@${version}/node_modules/@agent-teams/repository-mutation`), "root repository mutation resolves to the cohort pnpm package");
+  const fromDocs = dirname(requireFromDocs.resolve("@agent-teams/repository-mutation/package.json"));
+  assert.equal(realpathSync(fromDocs), physical, "installed Docs and the public root resolve the same physical package");
+  assert.ok(physical.endsWith(`/node_modules/.pnpm/@agent-teams+repository-mutation@${version}/node_modules/@agent-teams/repository-mutation`), "root repository mutation resolves to the current pnpm package");
 });
 
 test("pinned pnpm rejects invalid fresh peers and its lock graph after frozen install", () => {

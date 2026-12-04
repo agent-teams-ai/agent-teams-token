@@ -49,10 +49,14 @@ Documentation authoring route:
   immutable history; new ADRs use the profile's `ADR-NNNN` identity;
 - new documents use only the authorable `adr`, `architecture`, and
   `open-decision` types declared by that profile;
-- Docs Protocol stable8 managed surfaces and qualification v2 integration are
-  active. Do not hand-edit their
-  package aliases, managed route block, workflow, managed state, or local
-  authoring Skill; use the consumer controller for those surfaces;
+- ordinary Docs authoring uses the inputless `.github/workflows/docs-protocol.yml`
+  caller to the qualified Central `docs-protocol-authoring.yml` workflow and the
+  existing `pnpm docs:protocol:check` gate;
+- stable31 integration and managed-state bytes in
+  `scripts/tests/fixtures/docs-managed-stable31/` are historical compatibility
+  fixtures. Preserve their original bytes; any future managed operation follows
+  its separate controller contract. Exact package pins, the portable Skill and
+  all native compatibility and rollback checks remain required;
 - the canonical authoring profile uses Foundation profile v3 with inline owner
   allowlists for the three repository-owned document types.
 
