@@ -1,7 +1,7 @@
 import { prepareLocalPurposeGenesis, verifyPreparedLocalPurposeGenesis, verifyLocalPurposePreflight, materializeObservedAssemblyManifest, deploymentBytes, generatePassport, type Hex, type PreparedLocalPurposeGenesis, type AssemblyOperationObservation, type DeploymentBlock, type LocalAssemblyObservation, type ObservedAssemblyManifest } from "@agent-teams/supply/deployment";
 import { loadPreparedProductionPackage, readDeploymentFile, readLocalPurposeArtifactPins, localPurposeCompilerPorts, publishDeploymentFiles, verifyDeploymentFiles } from "@agent-teams/supply/deployment-files";
 import { sha256 } from "@agent-teams/supply/genesis-manifest";
-import { provisionLocalSafes, settleOwnedSignerWork, type LocalSafe, type LocalSafePorts, type executeLocalSafe } from "../../tooling/testnet-ccip/src/adapters/local-safe.ts";
+import { provisionLocalSafes, settleOwnedSignerWork, transactionInReceiptBlock, type LocalSafe, type LocalSafePorts, type executeLocalSafe } from "../../tooling/testnet-ccip/src/adapters/local-safe.ts";
 import { qualifySafeArtifacts, type SafeArtifactPins } from "../../tooling/testnet-ccip/src/adapters/safe-artifacts.ts";
 import { checkedOperationGas, reserveAssemblyCost, type ApprovedProductionPolicy, type ProductionStateObservation } from "../../tooling/deployment-plan/src/domain/production-guards.ts";
 import { randomBytes } from "node:crypto";
@@ -13,7 +13,7 @@ import { LocalEvmError } from "../../tooling/local-evm/model.ts";
 import { checkedCommand, startOwnedAnvil, type OwnedAnvil } from "../../tooling/local-evm/process.ts";
 import { createRunLease, reclaimStaleRuns, registerRunAnvil, confirmRunAnvilRegistration, removeOwnedRunDirectory } from "../../tooling/local-evm/run-lease.ts";
 import { createInitializingRunDirectory, publishInitializedRun } from "../../tooling/local-evm/run-initialization.ts";
-import { createLocalExecutionRpcClient, transactionInReceiptBlock } from "../../tooling/local-evm/rpc.ts";
+import { createLocalExecutionRpcClient } from "../../tooling/local-evm/rpc.ts";
 import { ensurePrivateDirectoryPath, publishInitialFile, readOwnedBoundedFile, validatePrivateDirectory } from "../../tooling/local-evm/safe-fs.ts";
 import { privateRunRoot } from "../../tooling/local-evm/runner.ts";
 import { pinnedFoundryBinaries } from "../../tooling/local-evm/toolchain.ts";
