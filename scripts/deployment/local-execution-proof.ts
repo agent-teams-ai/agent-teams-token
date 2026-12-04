@@ -13,7 +13,7 @@ import { LocalEvmError } from "../../tooling/local-evm/model.ts";
 import { checkedCommand, startOwnedAnvil, type OwnedAnvil } from "../../tooling/local-evm/process.ts";
 import { createRunLease, reclaimStaleRuns, registerRunAnvil, confirmRunAnvilRegistration, removeOwnedRunDirectory } from "../../tooling/local-evm/run-lease.ts";
 import { createInitializingRunDirectory, publishInitializedRun } from "../../tooling/local-evm/run-initialization.ts";
-import { createLocalExecutionRpcClient } from "../../tooling/local-evm/rpc.ts";
+import { createLocalExecutionRpcClient, transactionInReceiptBlock } from "../../tooling/local-evm/rpc.ts";
 import { ensurePrivateDirectoryPath, publishInitialFile, readOwnedBoundedFile, validatePrivateDirectory } from "../../tooling/local-evm/safe-fs.ts";
 import { privateRunRoot } from "../../tooling/local-evm/runner.ts";
 import { pinnedFoundryBinaries } from "../../tooling/local-evm/toolchain.ts";
@@ -149,7 +149,7 @@ export async function runLocalExecutionProof(options: LocalExecutionProofOptions
       const transactionHash = await sendSignedOperation({ cast: foundry.cast, signer, environment: castEnvironment, rpcUrl: anvil.rpcUrl, operation, expected, input });
       const receipt = await waitForReceipt(rpc, transactionHash);
       if (receipt.status !== "0x1") {throw new Error(`PROOF_RECEIPT_${operation.id}`);}
-      const transactionFacts = assertTransaction(await transactionInReceiptBlock(rpc, transactionHash, receipt), receipt, operation.kind, expectations.sender, operation.nonce, input, expected, operation.to);
+      const transactionFacts = assertTransaction(await transactionInReceiptBlock(rpc.request, transactionHash, receipt), receipt, operation.kind, expectations.sender, operation.nonce, input, expected, operation.to);
       observedTotalCost += BigInt(transactionFacts.observedCostWei);
       const block = await blockByNumber(rpc, receipt.blockNumber); finalBlock = block;
       if (BigInt(block.timestamp) !== nextTimestamp) {throw new Error("PROOF_BLOCK_TIMESTAMP_MISMATCH");}
@@ -226,22 +226,7 @@ async function publishObservation(directory: string, value: unknown): Promise<vo
 async function latestBlock(rpc: Rpc): Promise<Block> {return await blockByNumber(rpc, await rpc.request("eth_blockNumber") as string);}
 async function blockByNumber(rpc: Rpc, number: string): Promise<Block> { const value = await rpc.request("eth_getBlockByNumber", [number, false]); if (!value || typeof value !== "object" || Array.isArray(value)) {throw new Error("PROOF_BLOCK");} const block = value as Record<string, unknown>; if (typeof block.number !== "string" || typeof block.hash !== "string" || typeof block.timestamp !== "string" || !/^0x[0-9a-f]{64}$/.test(block.hash)) {throw new Error("PROOF_BLOCK");} return { number: quantityToDecimal(block.number), hash: block.hash, timestamp: block.timestamp }; }
 async function waitForReceipt(rpc: Rpc, hash: string): Promise<Record<string, string>> { for (let attempt = 0; attempt < 100; attempt += 1) { const value = await rpc.request("eth_getTransactionReceipt", [hash]); if (value && typeof value === "object" && !Array.isArray(value)) {return value as Record<string, string>;} await new Promise<void>(_resolve => {setTimeout(_resolve, 10);}); } throw new Error("PROOF_RECEIPT_TIMEOUT"); }
-async function transactionByHash(rpc: Rpc, hash: string): Promise<Record<string, string | null>> { const value = await rpc.request("eth_getTransactionByHash", [hash]); if (!value || typeof value !== "object" || Array.isArray(value)) {throw new Error("PROOF_TRANSACTION");} return value as Record<string, string | null>; }
 
-/** Anvil's hash lookup can still return its pool entry after a receipt is mined. */
-async function transactionInReceiptBlock(rpc: Rpc, hash: string, receipt: Record<string, string>): Promise<Record<string, string | null>> {
-  const reject = (block: unknown): never => { throw new Error("PROOF_TRANSACTION_BLOCK_BINDING", { cause: { transactionHash: hash, receipt, block } }); };
-  if (receipt.transactionHash !== hash || !/^0x[0-9a-f]{64}$/.test(receipt.blockHash) || !/^0x[0-9a-f]+$/.test(receipt.blockNumber) || !/^0x[0-9a-f]+$/.test(receipt.transactionIndex)) { return reject(null); }
-  const value = await rpc.request("eth_getBlockByHash", [receipt.blockHash, true]);
-  if (!value || typeof value !== "object" || Array.isArray(value)) { return reject(value); }
-  const block = value as Record<string, unknown>;
-  if (block.hash !== receipt.blockHash || block.number !== receipt.blockNumber || !Array.isArray(block.transactions)) { return reject(value); }
-  const index = BigInt(receipt.transactionIndex);
-  if (index >= BigInt(block.transactions.length)) { return reject(value); }
-  const transaction: unknown = block.transactions[Number(index)];
-  if (!transaction || typeof transaction !== "object" || Array.isArray(transaction) || (transaction as Record<string, unknown>).hash !== hash) { return reject(value); }
-  return transaction as Record<string, string | null>;
-}
 async function sendSignedOperation(request: { readonly cast: string; readonly signer: readonly string[]; readonly environment: NodeJS.ProcessEnv; readonly rpcUrl: string; readonly operation: Prepared["operations"][number]; readonly expected: Prepared["expectations"]["operations"][number]; readonly input: string }): Promise<string> {
   const {cast, signer, environment, rpcUrl, operation, expected, input} = request;
   if (!expected.gasLimit || !expected.maxFeePerGas || expected.maxPriorityFeePerGas === undefined) {throw new Error("PROOF_GAS_EXPECTATION");}
@@ -354,7 +339,7 @@ export async function runLocalAssemblyProof(options: LocalAssemblyProofOptions):
       if (!/^0x[0-9a-f]{64}$/.test(hash)) { throw new Error("ASSEMBLY_TRANSACTION_HASH"); }
       await submission.submitted?.(hash);
       const receipt = await waitForReceipt(client, hash) as any;
-      const transaction = await transactionByHash(client, hash);
+      const transaction = await transactionInReceiptBlock(client.request, hash, receipt);
       if (transaction.chainId !== "0x1" || transaction.from !== s.address || transaction.input !== input || transaction.to !== to
         || BigInt(transaction.nonce!) !== BigInt(nonce) || BigInt(transaction.value!) !== BigInt(value)) { throw new Error("ASSEMBLY_TRANSACTION_BINDING"); }
       return { receipt, transaction };

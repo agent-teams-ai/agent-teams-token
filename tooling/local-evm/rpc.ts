@@ -71,6 +71,20 @@ export function createLocalExecutionRpcClient(rpcUrl: string): RpcClient {
   };
 }
 
+/** Anvil's hash lookup can still return its pool entry after a receipt is mined. */
+export async function transactionInReceiptBlock(request: RpcClient["request"], hash: string, receipt: Record<string, string>): Promise<Record<string, string | null>> {
+  const reject = (block: unknown): never => { throw new Error("PROOF_TRANSACTION_BLOCK_BINDING", { cause: { transactionHash: hash, receipt, block } }); };
+  if (receipt.transactionHash !== hash || !/^0x[0-9a-f]{64}$/.test(receipt.blockHash) || !/^0x[0-9a-f]+$/.test(receipt.blockNumber) || !/^0x[0-9a-f]+$/.test(receipt.transactionIndex)) { return reject(null); }
+  const value = await request("eth_getBlockByHash", [receipt.blockHash, true]);
+  if (!value || typeof value !== "object" || Array.isArray(value)) { return reject(value); }
+  const block = value as Record<string, unknown>;
+  if (block.hash !== receipt.blockHash || block.number !== receipt.blockNumber || !Array.isArray(block.transactions)) { return reject(value); }
+  const index = BigInt(receipt.transactionIndex);
+  if (index >= BigInt(block.transactions.length)) { return reject(value); }
+  const transaction: unknown = block.transactions[Number(index)];
+  if (!transaction || typeof transaction !== "object" || Array.isArray(transaction) || (transaction as Record<string, unknown>).hash !== hash) { return reject(value); }
+  return transaction as Record<string, string | null>;
+}
 export async function bootstrapRpcRequest(rpcUrl: string, method: string, params: readonly unknown[]): Promise<string> {
   if (method !== "eth_chainId") {
     throw new LocalEvmError("LOCAL_EVM_RPC_METHOD_INVALID", "only eth_chainId is allowed during local RPC bootstrap");

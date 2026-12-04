@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { Hex } from "@agent-teams/supply/deployment";
+import { transactionInReceiptBlock } from "../../../local-evm/rpc.ts";
 import { qualifySafeArtifacts, type SafeArtifactBytes, type SafeArtifactPins } from "./safe-artifacts.ts";
 import { custodyKeccak, custodyTopic, custodySafeSetupOwners, verifyCustodySafeSetupEvent, verifyCustodySafe, safeInspectionCalls, type SafeReceiptLog } from "./safe-custody.ts";
 
@@ -49,9 +50,10 @@ export async function provisionLocalSafes(ports: LocalSafePorts, inventory: { pi
     const setup = await ports.send(safe, data);
     assert.equal(setup.status, "0x1");
     verifyCustodySafeSetupEvent(safe, ports.relayer, owners, setup.logs);
-    const transaction = await ports.rpc("eth_getTransactionByHash", [setup.transactionHash]);
+    const transaction = await transactionInReceiptBlock(ports.rpc, setup.transactionHash, setup);
     assert.equal(transaction.from, ports.relayer); assert.equal(transaction.to, safe);
     assert.equal(transaction.input, data); assert.equal(transaction.blockHash, setup.blockHash);
+    assert.equal(transaction.blockNumber, setup.blockNumber); assert.equal(transaction.transactionIndex, setup.transactionIndex);
     safes.push({ safe, owners, setup });
   }
   const inspect = async (selectedSafe: LocalSafe, block = "latest") => {
