@@ -106,7 +106,7 @@
     },
     {
       "path": "scripts/deployment/local-execution-proof.ts",
-      "beforeSha256": "4e5b3084be2a489e9ea4ef0b3dde20b4cb51799bd95e432d4a6f4cca25b1007a",
+      "beforeSha256": "913a3dd35b1423f829b58b0a319a1b0238772bc5d2cb9b98c2a9e60747964fbe",
       "afterSha256": "absent"
     },
     {
@@ -215,7 +215,7 @@
     },
     {
       "path": "tooling/testnet-ccip/src/adapters/local-safe.ts",
-      "sha256": "cbd3e27d8e8cfc6f55e9e3b097dcaa664202004a7e6d27e3c4fbf2cebbe7625c",
+      "sha256": "c9afbd8d253d6ce4053e2f2add41a2ee5ed5f56573e26d6967b0a921ce2448bc",
       "reason": "Passive official Safe artifact, setup, hash, signature and inner-event semantics serve independent custody consumers after planner removal; this adapter owns no process or key lifecycle."
     },
     {

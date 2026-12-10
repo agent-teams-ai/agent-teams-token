@@ -21,6 +21,21 @@ export interface LocalSafe {
   readonly safe: Hex; readonly owners: Hex[]; readonly setup: { status: string; transactionHash: Hex };
 }
 
+/** Anvil's hash lookup can still return its pool entry after a receipt is mined. */
+export async function transactionInReceiptBlock(request: (method: string, params?: readonly unknown[]) => Promise<unknown>, hash: string, receipt: Record<string, string>): Promise<Record<string, string | null>> {
+  const reject = (block: unknown): never => { throw new Error("PROOF_TRANSACTION_BLOCK_BINDING", { cause: { transactionHash: hash, receipt, block } }); };
+  if (receipt.transactionHash !== hash || !/^0x[0-9a-f]{64}$/.test(receipt.blockHash) || !/^0x[0-9a-f]+$/.test(receipt.blockNumber) || !/^0x[0-9a-f]+$/.test(receipt.transactionIndex)) { return reject(null); }
+  const value = await request("eth_getBlockByHash", [receipt.blockHash, true]);
+  if (!value || typeof value !== "object" || Array.isArray(value)) { return reject(value); }
+  const block = value as Record<string, unknown>;
+  if (block.hash !== receipt.blockHash || block.number !== receipt.blockNumber || !Array.isArray(block.transactions)) { return reject(value); }
+  const index = BigInt(receipt.transactionIndex);
+  if (index >= BigInt(block.transactions.length)) { return reject(value); }
+  const transaction: unknown = block.transactions[Number(index)];
+  if (!transaction || typeof transaction !== "object" || Array.isArray(transaction) || (transaction as Record<string, unknown>).hash !== hash) { return reject(value); }
+  return transaction as Record<string, string | null>;
+}
+
 /** Drain launched signer work before the owning runner can clean up private custody. */
 export async function settleOwnedSignerWork<T>(work: readonly Promise<T>[]): Promise<T[]> {
   const results = await Promise.allSettled(work);
@@ -49,9 +64,10 @@ export async function provisionLocalSafes(ports: LocalSafePorts, inventory: { pi
     const setup = await ports.send(safe, data);
     assert.equal(setup.status, "0x1");
     verifyCustodySafeSetupEvent(safe, ports.relayer, owners, setup.logs);
-    const transaction = await ports.rpc("eth_getTransactionByHash", [setup.transactionHash]);
+    const transaction = await transactionInReceiptBlock(ports.rpc, setup.transactionHash, setup);
     assert.equal(transaction.from, ports.relayer); assert.equal(transaction.to, safe);
     assert.equal(transaction.input, data); assert.equal(transaction.blockHash, setup.blockHash);
+    assert.equal(transaction.blockNumber, setup.blockNumber); assert.equal(transaction.transactionIndex, setup.transactionIndex);
     safes.push({ safe, owners, setup });
   }
   const inspect = async (selectedSafe: LocalSafe, block = "latest") => {

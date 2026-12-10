@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { Hex } from "@agent-teams/supply/deployment";
-import { executeLocalSafe, settleOwnedSignerWork, type LocalSafePorts } from "../src/adapters/local-safe.ts";
+import { executeLocalSafe, settleOwnedSignerWork, transactionInReceiptBlock, type LocalSafePorts } from "../src/adapters/local-safe.ts";
 import { custodySafeHash } from "../src/adapters/safe-custody.ts";
 
 const address = (n: number): Hex => `0x${n.toString(16).padStart(40, "0")}`;
@@ -63,4 +63,24 @@ test("Safe signing rejection waits for the other injected signature without send
   assert.deepEqual(events.slice(-3), [`settled-${safe.owners[1]}`, "cleanup", "failed"]);
   assert.equal(events.includes("unexpected-effect"), false, "no verification, encoding, RPC or send after signing failure");
   assert.equal(events.includes("success"), false);
+});
+
+test("mined inclusion uses the receipt block and never trusts Anvil's pending hash index", async () => {
+  const hash = `0x${"a".repeat(64)}`, blockHash = `0x${"b".repeat(64)}`;
+  const receipt = { transactionHash: hash, blockHash, blockNumber: "0x5", transactionIndex: "0x1" };
+  const mined = { hash, blockHash, blockNumber: "0x5", transactionIndex: "0x1" };
+  const pending = { ...mined, blockHash: null, blockNumber: null, transactionIndex: null };
+  const calls: string[] = [];
+  const request = async (method: string, params?: readonly unknown[]): Promise<unknown> => {
+    calls.push(method);
+    if (method === "eth_getTransactionByHash") { return pending; }
+    assert.equal(method, "eth_getBlockByHash");
+    assert.deepEqual(params, [blockHash, true]);
+    return { hash: blockHash, number: "0x5", transactions: [{ hash: `0x${"c".repeat(64)}` }, mined] };
+  };
+  assert.deepEqual(await transactionInReceiptBlock(request, hash, receipt), mined);
+  assert.deepEqual(calls, ["eth_getBlockByHash"]);
+  await assert.rejects(transactionInReceiptBlock(request, hash, { ...receipt, transactionIndex: "0x2" }), { message: "PROOF_TRANSACTION_BLOCK_BINDING" });
+  await assert.rejects(transactionInReceiptBlock(request, hash, { ...receipt, transactionIndex: "0x0" }), { message: "PROOF_TRANSACTION_BLOCK_BINDING" });
+  assert.deepEqual(calls, ["eth_getBlockByHash", "eth_getBlockByHash", "eth_getBlockByHash"]);
 });
